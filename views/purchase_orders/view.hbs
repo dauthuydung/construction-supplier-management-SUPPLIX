@@ -1,0 +1,131 @@
+<div class="container-fluid py-3">
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h2 class="fw-bold">Purchase Order {{po.po_id}}</h2>
+            <p class="text-muted mb-0">
+                To <strong>{{po.company_name}}</strong> · Quotation {{po.quotation_id}} · RFQ {{po.rfq_id}}
+            </p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="/purchase_orders/edit/{{po.po_id}}"
+               hx-get="/purchase_orders/edit/{{po.po_id}}"
+               hx-target="#main"
+               class="btn btn-outline-primary">
+                <i class="bi bi-pencil-square me-1"></i>Update Status
+            </a>
+            <a href="/purchase_orders/"
+               hx-get="/purchase_orders/"
+               hx-target="#main"
+               class="btn btn-outline-secondary">
+                Back to Purchase Order List
+            </a>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-4">
+
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm rounded-4 h-100">
+                <div class="card-body p-4">
+                    <h6 class="text-muted text-uppercase small fw-bold">Purchase Order</h6>
+                    <dl class="row mb-0">
+                        <dt class="col-5">Status</dt>
+                        <dd class="col-7"><span class="badge bg-secondary">{{po.status}}</span></dd>
+                        <dt class="col-5">Created</dt>
+                        <dd class="col-7">{{po.created_at}}</dd>
+                        <dt class="col-5">Created By</dt>
+                        <dd class="col-7">{{po.created_by_name}} <span class="text-muted small">({{po.created_by}})</span></dd>
+                        <dt class="col-5">Project</dt>
+                        <dd class="col-7">{{po.project_id}}</dd>
+                    </dl>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm rounded-4 h-100">
+                <div class="card-body p-4">
+                    <h6 class="text-muted text-uppercase small fw-bold">Supplier</h6>
+                    <dl class="row mb-0">
+                        <dt class="col-4">Company</dt>
+                        <dd class="col-8">{{po.company_name}}</dd>
+                        <dt class="col-4">ID</dt>
+                        <dd class="col-8">{{po.supplier_id}}</dd>
+                        <dt class="col-4">Location</dt>
+                        <dd class="col-8">{{po.location}}</dd>
+                        <dt class="col-4">Phone</dt>
+                        <dd class="col-8">{{po.phone}}</dd>
+                        <dt class="col-4">Email</dt>
+                        <dd class="col-8 text-break">{{po.email}}</dd>
+                    </dl>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm rounded-4 h-100">
+                <div class="card-body p-4">
+                    <h6 class="text-muted text-uppercase small fw-bold">Source Quotation</h6>
+                    <dl class="row mb-0">
+                        <dt class="col-5">Quotation</dt>
+                        <dd class="col-7">
+                            <a href="/quotations/view/{{po.quotation_id}}"
+                               hx-get="/quotations/view/{{po.quotation_id}}"
+                               hx-target="#main">{{po.quotation_id}}</a>
+                        </dd>
+                        <dt class="col-5">RFQ</dt>
+                        <dd class="col-7">{{po.rfq_id}}</dd>
+                        <dt class="col-5">Delivery Terms</dt>
+                        <dd class="col-7">{{#if po.delivery_terms}}{{po.delivery_terms}}{{else}}<span class="text-muted">—</span>{{/if}}</dd>
+                    </dl>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-4">
+        <div class="card-body p-4">
+            <h5 class="fw-bold mb-3">Ordered Items</h5>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Material</th>
+                            <th class="text-end">Quantity</th>
+                            <th class="text-end">Agreed Unit Price</th>
+                            <th class="text-end">Line Total</th>
+                            <th>Delivery Date</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {{#each items}}
+                        <tr>
+                            <td>{{material_name}} <span class="text-muted small">({{unit}})</span></td>
+                            <td class="text-end">{{quantity}}</td>
+                            <td class="text-end">{{agreed_unit_price}}</td>
+                            <td class="text-end fw-semibold">{{line_total}}</td>
+                            <td>{{delivery_date}}</td>
+                        </tr>
+                        {{else}}
+                        <tr>
+                            <td colspan="5" class="text-center text-muted py-4">
+                                This PO has no items. (POs created before items were copied automatically.)
+                            </td>
+                        </tr>
+                        {{/each}}
+                    </tbody>
+                    <tfoot>
+                        <tr class="table-light">
+                            <th colspan="3" class="text-end">Total Amount</th>
+                            <th class="text-end fs-5">{{total}}</th>
+                            <th></th>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+
+</div>

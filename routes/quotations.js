@@ -622,7 +622,76 @@ router.get('/compare/:rfqId', async (req, res) => {
 });
 
 // =====================================
-// 8. ACCEPT ONE QUOTATION
+// 8. QUOTATION DETAIL PAGE
+// =====================================
+
+router.get('/view/:id', async (req, res) => {
+    const quotationId = String(req.params.id || '').trim();
+    const connection = router.connection;
+
+    try {
+        const rows = await query(connection, `
+            SELECT
+                q.quotation_id, q.rfq_id, q.supplier_id, q.delivery_terms, q.status,
+                DATE_FORMAT(q.created_at, '%Y-%m-%d %H:%i') AS created_at,
+                s.company_name, s.location, s.phone, s.email,
+                r.project_id,
+                r.status AS rfq_status,
+                DATE_FORMAT(r.deadline, '%Y-%m-%d') AS rfq_deadline,
+                (SELECT po.po_id FROM PurchaseOrder po
+                 WHERE po.quotation_id = q.quotation_id) AS po_id
+            FROM Quotation q
+            JOIN Supplier s ON q.supplier_id = s.supplier_id
+            JOIN RFQ r ON q.rfq_id = r.rfq_id
+            WHERE q.quotation_id = ?
+        `, [quotationId]);
+
+        if (rows.length === 0) return res.status(404).send('Quotation not found.');
+
+        const quotation = rows[0];
+
+        const items = await query(connection, `
+            SELECT
+                m.name AS material_name, m.unit,
+                ri.quantity AS requested_quantity,
+                DATE_FORMAT(ri.required_date, '%Y-%m-%d') AS required_date,
+                qi.unit_price, qi.quantity,
+                DATE_FORMAT(qi.delivery_date, '%Y-%m-%d') AS delivery_date
+            FROM Quotation_Item qi
+            JOIN RFQ_Item ri ON qi.rfq_item_id = ri.rfq_item_id
+            JOIN Material m ON ri.material_id = m.material_id
+            WHERE qi.quotation_id = ?
+            ORDER BY m.name ASC
+        `, [quotationId]);
+
+        let total = 0;
+        items.forEach(item => {
+            const lineTotal = Number(item.unit_price) * Number(item.quantity);
+            total += lineTotal;
+            item.requested_quantity = Number(item.requested_quantity);
+            item.quantity = Number(item.quantity);
+            item.unit_price = formatMoney(item.unit_price);
+            item.line_total = formatMoney(lineTotal);
+            item.isLate = item.required_date && item.delivery_date > item.required_date;
+        });
+
+        quotation.canEdit = !quotation.po_id;
+        quotation.canCreatePo = quotation.status === 'accepted' && !quotation.po_id;
+
+        return res.render('quotations/view', {
+            layout: false,
+            quotation,
+            items,
+            total: formatMoney(total)
+        });
+    } catch (err) {
+        console.error('Error loading Quotation detail:', err);
+        return res.status(500).send('Database error');
+    }
+});
+
+// =====================================
+// 9. ACCEPT ONE QUOTATION
 // Accepts the chosen quotation, rejects the other quotations
 // of the same RFQ, closes the RFQ, then opens the Create PO form.
 // =====================================

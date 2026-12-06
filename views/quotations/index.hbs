@@ -76,12 +76,18 @@
                             </td>
                             <td>{{created_at}}</td>
                             <td>
+                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                    <a href="/quotations/view/{{quotation_id}}"
+                                       hx-get="/quotations/view/{{quotation_id}}"
+                                       hx-target="#main"
+                                       class="btn btn-sm btn-outline-secondary">
+                                        <i class="bi bi-eye me-1"></i>View
+                                    </a>
                                 {{#if po_id}}
-                                <span class="badge bg-light text-dark border">
-                                    <i class="bi bi-lock-fill me-1"></i>PO: {{po_id}}
-                                </span>
+                                    <span class="badge bg-light text-dark border">
+                                        <i class="bi bi-lock-fill me-1"></i>PO: {{po_id}}
+                                    </span>
                                 {{else}}
-                                <div class="d-flex gap-2">
                                     <a href="/quotations/edit/{{quotation_id}}"
                                        hx-get="/quotations/edit/{{quotation_id}}"
                                        hx-target="#main"
@@ -96,8 +102,8 @@
                                             hx-confirm="Are you sure you want to delete Quotation {{quotation_id}}?">
                                         <i class="bi bi-trash me-1"></i>Delete
                                     </button>
-                                </div>
                                 {{/if}}
+                                </div>
                             </td>
                         </tr>
                         {{else}}

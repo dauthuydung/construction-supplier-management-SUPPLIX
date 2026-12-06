@@ -368,4 +368,74 @@ router.delete('/delete/:id', async (req, res) => {
     }
 });
 
+// =====================================
+// 7. PURCHASE ORDER DETAIL PAGE
+// =====================================
+
+function formatMoney(value) {
+    return Number(value).toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 4 // matches DECIMAL(18,4) in the schema
+    });
+}
+
+router.get('/view/:id', async (req, res) => {
+    const poId = String(req.params.id || '').trim();
+    const connection = router.connection;
+
+    try {
+        const rows = await query(connection, `
+            SELECT
+                po.po_id, po.quotation_id, po.created_by, po.status,
+                DATE_FORMAT(po.created_at, '%Y-%m-%d %H:%i') AS created_at,
+                u.name AS created_by_name,
+                q.rfq_id, q.delivery_terms,
+                r.project_id,
+                s.supplier_id, s.company_name, s.location, s.phone, s.email
+            FROM PurchaseOrder po
+            JOIN Quotation q ON po.quotation_id = q.quotation_id
+            JOIN Supplier s ON q.supplier_id = s.supplier_id
+            JOIN RFQ r ON q.rfq_id = r.rfq_id
+            LEFT JOIN ` + '`User`' + ` u ON po.created_by = u.user_id
+            WHERE po.po_id = ?
+        `, [poId]);
+
+        if (rows.length === 0) return res.status(404).send('Purchase Order not found.');
+
+        const po = rows[0];
+
+        const items = await query(connection, `
+            SELECT
+                m.name AS material_name, m.unit,
+                poi.quantity, poi.agreed_unit_price,
+                DATE_FORMAT(qi.delivery_date, '%Y-%m-%d') AS delivery_date
+            FROM PO_Item poi
+            JOIN Quotation_Item qi ON poi.quotation_item_id = qi.quotation_item_id
+            JOIN RFQ_Item ri ON qi.rfq_item_id = ri.rfq_item_id
+            JOIN Material m ON ri.material_id = m.material_id
+            WHERE poi.po_id = ?
+            ORDER BY m.name ASC
+        `, [poId]);
+
+        let total = 0;
+        items.forEach(item => {
+            const lineTotal = Number(item.agreed_unit_price) * Number(item.quantity);
+            total += lineTotal;
+            item.quantity = Number(item.quantity);
+            item.agreed_unit_price = formatMoney(item.agreed_unit_price);
+            item.line_total = formatMoney(lineTotal);
+        });
+
+        return res.render('purchase_orders/view', {
+            layout: false,
+            po,
+            items,
+            total: formatMoney(total)
+        });
+    } catch (err) {
+        console.error('Error loading Purchase Order detail:', err);
+        return res.status(500).send('Database error');
+    }
+});
+
 module.exports = router;
