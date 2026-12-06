@@ -1,0 +1,304 @@
+<div class="container-fluid py-3">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+
+        <div>
+            <h2 class="fw-bold">
+                Add Supplier Material
+            </h2>
+
+            <p class="text-muted">
+                Assign a material to a supplier and specify
+                its unit price and stock availability.
+            </p>
+        </div>
+
+        <a href="/supplier_materials/"
+           hx-get="/supplier_materials/"
+           hx-target="#main"
+           class="btn btn-outline-secondary">
+
+            <i class="bi bi-arrow-left me-2"></i>
+            Back to List
+
+        </a>
+
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-4">
+
+        <div class="card-body p-4">
+
+            <h5 class="fw-bold mb-4">
+                Supplier Material Information
+            </h5>
+
+            <form hx-post="/supplier_materials/add"
+                  hx-target="#main"
+                  hx-swap="innerHTML">
+
+                <!-- ERROR MESSAGE -->
+
+                <div id="smErrorAlert"
+                     class="alert alert-danger d-none mb-4"
+                     role="alert">
+                </div>
+
+                <!-- SUPPLIER -->
+
+                <div class="mb-4">
+
+                    <label class="form-label fw-semibold"
+                           for="supplierSelect">
+                        Supplier
+                        <span class="text-danger">*</span>
+                    </label>
+
+                    <div class="input-group mb-2">
+
+                        <span class="input-group-text">
+                            <i class="bi bi-search"></i>
+                        </span>
+
+                        <input type="search"
+                               id="supplierSearch"
+                               class="form-control"
+                               placeholder="Search supplier by name or ID..."
+                               autocomplete="off"
+                               oninput="filterSMOptions(this, 'supplierSelect')">
+
+                    </div>
+
+                    <select name="supplier_id"
+                            id="supplierSelect"
+                            class="form-select"
+                            required>
+
+                        <option value="">
+                            Select Supplier
+                        </option>
+
+                        {{#each suppliers}}
+
+                        <option value="{{supplier_id}}">
+                            {{company_name}} ({{supplier_id}})
+                        </option>
+
+                        {{/each}}
+
+                    </select>
+
+                    <div class="form-text">
+                        Search and select the supplier that provides this material.
+                    </div>
+
+                </div>
+
+                <!-- MATERIAL -->
+
+                <div class="mb-4">
+
+                    <label class="form-label fw-semibold"
+                           for="materialSelect">
+                        Material
+                        <span class="text-danger">*</span>
+                    </label>
+
+                    <div class="input-group mb-2">
+
+                        <span class="input-group-text">
+                            <i class="bi bi-search"></i>
+                        </span>
+
+                        <input type="search"
+                               id="materialSearch"
+                               class="form-control"
+                               placeholder="Search material by name or ID..."
+                               autocomplete="off"
+                               oninput="filterSMOptions(this, 'materialSelect')">
+
+                    </div>
+
+                    <select name="material_id"
+                            id="materialSelect"
+                            class="form-select"
+                            required>
+
+                        <option value="">
+                            Select Material
+                        </option>
+
+                        {{#each materials}}
+
+                        <option value="{{material_id}}">
+                            {{name}} ({{unit}}) - {{material_id}}
+                        </option>
+
+                        {{/each}}
+
+                    </select>
+
+                    <div class="form-text">
+                        Search and select a material from the existing database.
+                    </div>
+
+                </div>
+
+                <!-- UNIT PRICE -->
+
+                <div class="mb-4">
+
+                    <label class="form-label fw-semibold"
+                           for="unitPrice">
+                        Unit Price
+                        <span class="text-danger">*</span>
+                    </label>
+
+                    <input type="number"
+                           id="unitPrice"
+                           name="unit_price"
+                           class="form-control"
+                           min="0"
+                           max="99999999999999.9999"
+                           step="0.0001"
+                           placeholder="Enter unit price"
+                           required>
+
+                    <div class="form-text">
+                        Enter the price per unit of material.
+                    </div>
+
+                </div>
+
+                <!-- STOCK AVAILABILITY -->
+
+                <div class="mb-4">
+
+                    <label class="form-label fw-semibold"
+                           for="stockAvailability">
+                        Stock Availability
+                        <span class="text-danger">*</span>
+                    </label>
+
+                    <select name="stock_available"
+                            id="stockAvailability"
+                            class="form-select"
+                            required>
+
+                        <option value="1">
+                            In Stock
+                        </option>
+
+                        <option value="0">
+                            Out of Stock
+                        </option>
+
+                    </select>
+
+                    <div class="form-text">
+                        Specify whether the material is currently available.
+                    </div>
+
+                </div>
+
+                <hr class="my-4">
+
+                <!-- ACTION BUTTONS -->
+
+                <div class="d-flex gap-2">
+
+                    <button type="submit"
+                            class="btn btn-primary">
+
+                        <i class="bi bi-check-circle me-2"></i>
+                        Save Supplier Material
+
+                    </button>
+
+                    <a href="/supplier_materials/"
+                       hx-get="/supplier_materials/"
+                       hx-target="#main"
+                       class="btn btn-outline-secondary">
+
+                        Cancel
+
+                    </a>
+
+                </div>
+
+            </form>
+
+        </div>
+
+    </div>
+
+</div>
+
+<!-- SEARCHABLE DROPDOWN SCRIPT -->
+
+<script>
+
+    window.filterSMOptions = function(input, selectId) {
+
+        const keyword = input.value.trim().toLowerCase();
+
+        const select = document.getElementById(selectId);
+
+        if (!select) {
+            return;
+        }
+
+        if (!select._originalOptions) {
+
+            select._originalOptions = Array.from(
+                select.options
+            ).map(option => option.cloneNode(true));
+
+        }
+
+        const currentValue = select.value;
+
+        select.innerHTML = '';
+
+        let matchCount = 0;
+
+        select._originalOptions.forEach(option => {
+
+            const text = option.textContent.toLowerCase();
+
+            if (
+                option.value === '' ||
+                text.includes(keyword)
+            ) {
+
+                select.appendChild(option.cloneNode(true));
+
+                if (option.value !== '') {
+                    matchCount++;
+                }
+
+            }
+
+        });
+
+        if (matchCount === 0) {
+
+            const noResult = document.createElement('option');
+
+            noResult.value = '';
+            noResult.textContent = 'No matching results';
+            noResult.disabled = true;
+
+            select.appendChild(noResult);
+
+        }
+
+        const stillExists = Array.from(
+            select.options
+        ).some(option => option.value === currentValue);
+
+        select.value = stillExists ? currentValue : '';
+
+    };
+
+</script>
