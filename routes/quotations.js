@@ -181,6 +181,7 @@ router.get('/add', async (req, res) => {
             JOIN Supplier s ON rs.supplier_id = s.supplier_id
             JOIN RFQ r ON rs.rfq_id = r.rfq_id
             WHERE r.status = 'open'
+              AND r.deadline >= CURDATE()
               AND rs.status = 'invited'
               AND NOT EXISTS (
                   SELECT 1 FROM Quotation q
@@ -250,12 +251,17 @@ router.post('/add', async (req, res) => {
 
         // Suppliers can only respond to RFQs that are open
         const rfqRows = await query(connection,
-            `SELECT status FROM RFQ WHERE rfq_id = ?`,
+            `SELECT status, deadline < CURDATE() AS is_past_deadline
+             FROM RFQ WHERE rfq_id = ?`,
             [rfq_id]
         );
         if (rfqRows.length === 0 || rfqRows[0].status !== 'open') {
             await rollbackTransaction(connection);
             return res.status(400).send('Quotations can only be submitted for RFQs with status "open".');
+        }
+        if (rfqRows[0].is_past_deadline) {
+            await rollbackTransaction(connection);
+            return res.status(400).send('The deadline of this RFQ has passed, so no more quotations can be submitted.');
         }
 
         await query(connection, `
