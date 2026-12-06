@@ -51,6 +51,11 @@ function generateId(prefix) {
 function handleDatabaseError(res, err, action) {
     console.error('PurchaseOrder ' + action + ' error:', err);
     if (err.code === 'ER_DUP_ENTRY') {
+        const message = String(err.sqlMessage || err.message || '');
+        // PurchaseOrder.quotation_id is UNIQUE: one PO per quotation
+        if (message.includes('quotation_id')) {
+            return res.status(409).send('A Purchase Order already exists for this Quotation.');
+        }
         return res.status(409).send('Purchase Order ID already exists.');
     }
     if (err.code === 'ER_NO_REFERENCED_ROW_2' || err.code === 'ER_NO_REFERENCED_ROW') {
