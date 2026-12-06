@@ -90,12 +90,14 @@
                                         <i class="bi bi-lock-fill me-1"></i>PO: {{po_id}}
                                     </span>
                                 {{else}}
+                                    {{#if canEdit}}
                                     <a href="/quotations/edit/{{quotation_id}}"
                                        hx-get="/quotations/edit/{{quotation_id}}"
                                        hx-target="#main"
                                        class="btn btn-sm btn-outline-primary">
                                         <i class="bi bi-pencil-square me-1"></i>Edit
                                     </a>
+                                    {{/if}}
                                     <button type="button"
                                             class="btn btn-sm btn-outline-danger"
                                             hx-delete="/quotations/delete/{{quotation_id}}"

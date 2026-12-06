@@ -26,9 +26,17 @@
                     This quotation is locked because Purchase Order
                     <strong>{{quotation.po_id}}</strong> was created from it.
                 </div>
+                {{else}}
+                {{#unless quotation.canEdit}}
+                <div class="alert alert-warning">
+                    <i class="bi bi-lock-fill me-2"></i>
+                    This quotation is <strong>{{quotation.status}}</strong>.
+                    Only pending quotations can be edited.
+                </div>
+                {{/unless}}
                 {{/if}}
 
-                <fieldset {{#if quotation.po_id}}disabled{{/if}}>
+                <fieldset {{#unless quotation.canEdit}}disabled{{/unless}}>
 
                 <h5 class="fw-bold mb-4">Quotation Information</h5>
 
@@ -59,10 +67,19 @@
                 <div class="mb-4">
                     <label class="form-label fw-semibold">Status</label>
                     <select name="status" class="form-select" required>
+                        {{#if quotation.statusAccepted}}
+                        <option value="accepted" selected>Accepted</option>
+                        {{/if}}
                         <option value="pending"  {{#if quotation.statusPending}}selected{{/if}}>Pending</option>
-                        <option value="accepted" {{#if quotation.statusAccepted}}selected{{/if}}>Accepted</option>
                         <option value="rejected" {{#if quotation.statusRejected}}selected{{/if}}>Rejected</option>
                     </select>
+                    <div class="form-text">
+                        To accept a quotation, use
+                        <a href="/quotations/compare/{{quotation.rfq_id}}"
+                           hx-get="/quotations/compare/{{quotation.rfq_id}}"
+                           hx-target="#main">Compare Quotations</a>
+                        so the other suppliers are rejected and the RFQ is closed.
+                    </div>
                 </div>
 
                 <hr class="my-4">

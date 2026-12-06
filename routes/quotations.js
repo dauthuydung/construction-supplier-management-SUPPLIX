@@ -149,7 +149,10 @@ router.get('/', async (req, res) => {
 
     try {
         const quotations = await query(router.connection, sql, params);
-        quotations.forEach(q => { q.total_amount = formatMoney(q.total_amount); });
+        quotations.forEach(q => {
+            q.total_amount = formatMoney(q.total_amount);
+            q.canEdit = q.status === 'pending' && !q.po_id;
+        });
         return res.render('quotations/index', {
             layout: false,
             quotations,
@@ -218,16 +221,14 @@ router.post('/add', async (req, res) => {
     const rfq_id = String(req.body.rfq_id || '').trim();
     const supplier_id = String(req.body.supplier_id || '').trim();
     const delivery_terms = String(req.body.delivery_terms || '').trim();
-    const status = String(req.body.status || '').trim();
+    // A supplier's new quotation always waits for the contractor's decision
+    const status = 'pending';
 
     if (!quotation_id || quotation_id.length > 20) {
         return res.status(400).send('Invalid Quotation ID.');
     }
     if (!rfq_id || !supplier_id) {
         return res.status(400).send('Please select RFQ and Supplier.');
-    }
-    if (!['pending', 'accepted', 'rejected'].includes(status)) {
-        return res.status(400).send('Invalid status.');
     }
 
     const rfqItemIds = toArray(req.body['rfq_item_id[]'] ?? req.body.rfq_item_id);
@@ -314,6 +315,8 @@ router.get('/edit/:id', async (req, res) => {
         quotation.statusAccepted = quotation.status === 'accepted';
         quotation.statusRejected = quotation.status === 'rejected';
         quotation.po_id = await getLinkedPoId(router.connection, quotationId);
+        // Only a pending quotation can still be changed
+        quotation.canEdit = quotation.statusPending && !quotation.po_id;
 
         const items = await query(router.connection, `
             SELECT
@@ -363,8 +366,10 @@ router.post('/edit/:id', async (req, res) => {
     const delivery_terms = String(req.body.delivery_terms || '').trim();
     const status = String(req.body.status || '').trim();
 
-    if (!['pending', 'accepted', 'rejected'].includes(status)) {
-        return res.status(400).send('Invalid status.');
+    // "accepted" is only set through Compare -> Accept,
+    // which also rejects the other quotations and closes the RFQ
+    if (!['pending', 'rejected'].includes(status)) {
+        return res.status(400).send('Status can only be Pending or Rejected here. Use the Compare page to accept a quotation.');
     }
 
     const quotation_item_ids = toArray(req.body['quotation_item_id[]'] ?? req.body.quotation_item_id);
@@ -380,7 +385,7 @@ router.post('/edit/:id', async (req, res) => {
         transactionStarted = true;
 
         const existing = await query(connection,
-            `SELECT quotation_id FROM Quotation WHERE quotation_id = ? FOR UPDATE`,
+            `SELECT quotation_id, status FROM Quotation WHERE quotation_id = ? FOR UPDATE`,
             [quotationId]
         );
         if (existing.length === 0) {
@@ -392,6 +397,11 @@ router.post('/edit/:id', async (req, res) => {
         if (linkedPoId) {
             await rollbackTransaction(connection);
             return res.status(409).send('Quotation is locked because Purchase Order ' + linkedPoId + ' was created from it.');
+        }
+
+        if (existing[0].status !== 'pending') {
+            await rollbackTransaction(connection);
+            return res.status(409).send('Only pending quotations can be edited. This quotation is ' + existing[0].status + '.');
         }
 
         await query(connection, `
@@ -676,7 +686,7 @@ router.get('/view/:id', async (req, res) => {
             item.isLate = item.required_date && item.delivery_date > item.required_date;
         });
 
-        quotation.canEdit = !quotation.po_id;
+        quotation.canEdit = quotation.status === 'pending' && !quotation.po_id;
         quotation.canCreatePo = quotation.status === 'accepted' && !quotation.po_id;
 
         return res.render('quotations/view', {
