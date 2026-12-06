@@ -70,43 +70,51 @@ connection.connect((err) => {
 // 4. HOME PAGE - SUPPLIX DASHBOARD
 // =====================================
 
+// Procurement numbers shown on the dashboard
+function loadDashboardStats(callback) {
+    const sql = `
+        SELECT
+            (SELECT COUNT(*) FROM Supplier) AS suppliers,
+            (SELECT COUNT(*) FROM Material) AS materials,
+            (SELECT COUNT(*) FROM RFQ WHERE status = 'open') AS open_rfqs,
+            (SELECT COUNT(*) FROM Quotation WHERE status = 'pending') AS pending_quotations,
+            (SELECT COUNT(*) FROM PurchaseOrder
+             WHERE status IN ('pending', 'accepted', 'in_progress')) AS active_pos,
+            (SELECT COALESCE(SUM(poi.agreed_unit_price * poi.quantity), 0)
+             FROM PO_Item poi
+             JOIN PurchaseOrder po ON poi.po_id = po.po_id
+             WHERE po.status <> 'rejected') AS po_value
+    `;
+
+    connection.query(sql, (err, rows) => {
+        if (err) {
+            // The dashboard still works without the numbers
+            console.error('Error loading dashboard stats:', err);
+            return callback(null);
+        }
+
+        const stats = rows[0];
+        stats.po_value = Number(stats.po_value).toLocaleString('en-US', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 4
+        });
+        callback(stats);
+    });
+}
+
 app.get('/', (req, res) => {
+    loadDashboardStats(stats => {
 
-    // HTMX request: load home content
-    if (req.get('HX-Request')) {
+        // HTMX request (sidebar "Dashboard" link): only the main content
+        if (req.get('HX-Request')) {
+            return res.render('dashboard', { stats });
+        }
 
-        return res.send(`
-            <div class="text-center py-5">
-
-                <i class="bi bi-building"
-                   style="font-size:80px;color:#2563eb;">
-                </i>
-
-                <h3 class="mt-3 fw-bold">
-                    Welcome to SUPPLIX
-                </h3>
-
-                <p class="text-muted">
-                    Construction Supplier Management System
-                </p>
-
-                <a href="/suppliers/"
-                   class="btn btn-primary mt-3">
-                    Manage Suppliers
-                </a>
-
-                <a href="/materials/"
-                   class="btn btn-outline-primary mt-3 ms-2">
-                    Manage Materials
-                </a>
-
-            </div>
-        `);
-    }
-
-    // Normal browser request
-    res.render('index', {
-        title: 'SUPPLIX - Construction Supplier Management System'
+        // Normal browser request: full layout with the dashboard
+        res.render('index', {
+            title: 'SUPPLIX - Construction Supplier Management System',
+            stats
+        });
     });
 });
 

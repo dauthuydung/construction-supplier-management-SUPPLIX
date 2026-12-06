@@ -1,0 +1,157 @@
+            <div class="mb-4">
+                <h3 class="fw-bold">Welcome to SUPPLIX</h3>
+                <p class="text-secondary">
+                    Manage your construction supply chain in one place.
+                </p>
+            </div>
+
+            {{#if stats}}
+            <!-- PROCUREMENT OVERVIEW -->
+            <div class="row g-3 mb-4">
+
+                <div class="col-6 col-xl-3">
+                    <a href="/rfqs/" class="text-decoration-none">
+                        <div class="card border-0 shadow-sm rounded-4 h-100">
+                            <div class="card-body">
+                                <div class="text-muted small fw-semibold">
+                                    <i class="bi bi-file-earmark-text-fill text-warning me-1"></i>Open RFQs
+                                </div>
+                                <div class="fs-2 fw-bold text-dark">{{stats.open_rfqs}}</div>
+                                <div class="small text-muted">waiting for quotations</div>
+                            </div>
+                        </div>
+                    </a>
+                </div>
+
+                <div class="col-6 col-xl-3">
+                    <a href="/quotations/" class="text-decoration-none">
+                        <div class="card border-0 shadow-sm rounded-4 h-100">
+                            <div class="card-body">
+                                <div class="text-muted small fw-semibold">
+                                    <i class="bi bi-receipt me-1" style="color:#7c3aed;"></i>Pending Quotations
+                                </div>
+                                <div class="fs-2 fw-bold text-dark">{{stats.pending_quotations}}</div>
+                                <div class="small text-muted">need a decision</div>
+                            </div>
+                        </div>
+                    </a>
+                </div>
+
+                <div class="col-6 col-xl-3">
+                    <a href="/purchase_orders/" class="text-decoration-none">
+                        <div class="card border-0 shadow-sm rounded-4 h-100">
+                            <div class="card-body">
+                                <div class="text-muted small fw-semibold">
+                                    <i class="bi bi-cart-check-fill text-danger me-1"></i>Active Purchase Orders
+                                </div>
+                                <div class="fs-2 fw-bold text-dark">{{stats.active_pos}}</div>
+                                <div class="small text-muted">pending, accepted or in progress</div>
+                            </div>
+                        </div>
+                    </a>
+                </div>
+
+                <div class="col-6 col-xl-3">
+                    <a href="/purchase_orders/" class="text-decoration-none">
+                        <div class="card border-0 shadow-sm rounded-4 h-100">
+                            <div class="card-body">
+                                <div class="text-muted small fw-semibold">
+                                    <i class="bi bi-cash-stack text-success me-1"></i>Purchase Order Value
+                                </div>
+                                <div class="fs-2 fw-bold text-dark">{{stats.po_value}}</div>
+                                <div class="small text-muted">all POs except rejected</div>
+                            </div>
+                        </div>
+                    </a>
+                </div>
+
+            </div>
+            {{/if}}
+
+            <div class="row g-4">
+
+                <div class="col-md-6 col-xl-4">
+                    <div class="dashboard-card">
+                        <a href="/suppliers/">
+                            <div class="dashboard-icon"
+                                 style="background:#dbeafe;color:#2563eb;">
+                                <i class="bi bi-people-fill"></i>
+                            </div>
+                            <h5>Suppliers</h5>
+                            <p>
+                                Manage construction material suppliers.
+                                {{#if stats}}<span class="d-block small mt-1">{{stats.suppliers}} suppliers</span>{{/if}}
+                            </p>
+                        </a>
+                    </div>
+                </div>
+
+                <div class="col-md-6 col-xl-4">
+                    <div class="dashboard-card">
+                        <a href="/materials/">
+                            <div class="dashboard-icon"
+                                 style="background:#d1fae5;color:#059669;">
+                                <i class="bi bi-box-seam-fill"></i>
+                            </div>
+                            <h5>Materials</h5>
+                            <p>
+                                View and manage construction materials.
+                                {{#if stats}}<span class="d-block small mt-1">{{stats.materials}} materials</span>{{/if}}
+                            </p>
+                        </a>
+                    </div>
+                </div>
+
+                <div class="col-md-6 col-xl-4">
+                    <div class="dashboard-card">
+                        <a href="/supplier_materials/">
+                            <div class="dashboard-icon"
+                                 style="background:#cffafe;color:#0891b2;">
+                                <i class="bi bi-boxes"></i>
+                            </div>
+                            <h5>Supplier Materials</h5>
+                            <p>Manage supplier materials, unit prices, and stock availability.</p>
+                        </a>
+                    </div>
+                </div>
+
+                <div class="col-md-6 col-xl-4">
+                    <div class="dashboard-card">
+                        <a href="/rfqs/">
+                            <div class="dashboard-icon"
+                                 style="background:#fef3c7;color:#d97706;">
+                                <i class="bi bi-file-earmark-text-fill"></i>
+                            </div>
+                            <h5>RFQs</h5>
+                            <p>Create and manage quotation requests.</p>
+                        </a>
+                    </div>
+                </div>
+
+                <div class="col-md-6 col-xl-4">
+                    <div class="dashboard-card">
+                        <a href="/quotations/">
+                            <div class="dashboard-icon"
+                                 style="background:#ede9fe;color:#7c3aed;">
+                                <i class="bi bi-receipt"></i>
+                            </div>
+                            <h5>Quotations</h5>
+                            <p>Review quotations from suppliers.</p>
+                        </a>
+                    </div>
+                </div>
+
+                <div class="col-md-6 col-xl-4">
+                    <div class="dashboard-card">
+                        <a href="/purchase_orders/">
+                            <div class="dashboard-icon"
+                                 style="background:#fee2e2;color:#dc4b4b;">
+                                <i class="bi bi-cart-check-fill"></i>
+                            </div>
+                            <h5>Purchase Orders</h5>
+                            <p>Track procurement and purchase orders.</p>
+                        </a>
+                    </div>
+                </div>
+
+            </div>
