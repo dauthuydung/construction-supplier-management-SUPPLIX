@@ -172,6 +172,12 @@ router.get('/add', async (req, res) => {
             FROM RFQ_Supplier rs
             JOIN Supplier s ON rs.supplier_id = s.supplier_id
             JOIN RFQ r ON rs.rfq_id = r.rfq_id
+            WHERE r.status = 'open'
+              AND rs.status = 'invited'
+              AND NOT EXISTS (
+                  SELECT 1 FROM Quotation q
+                  WHERE q.rfq_id = rs.rfq_id AND q.supplier_id = rs.supplier_id
+              )
             ORDER BY rs.rfq_id ASC
         `);
 
@@ -236,6 +242,16 @@ router.post('/add', async (req, res) => {
         await beginTransaction(connection);
         transactionStarted = true;
 
+        // Suppliers can only respond to RFQs that are open
+        const rfqRows = await query(connection,
+            `SELECT status FROM RFQ WHERE rfq_id = ?`,
+            [rfq_id]
+        );
+        if (rfqRows.length === 0 || rfqRows[0].status !== 'open') {
+            await rollbackTransaction(connection);
+            return res.status(400).send('Quotations can only be submitted for RFQs with status "open".');
+        }
+
         await query(connection, `
             INSERT INTO Quotation (quotation_id, rfq_id, supplier_id, delivery_terms, status)
             VALUES (?, ?, ?, ?, ?)
@@ -258,6 +274,12 @@ router.post('/add', async (req, res) => {
                 VALUES (?, ?, ?, ?, ?, ?)
             `, [generateId('QI_'), quotation_id, rfq_item_id, unit_price, quantity, delivery_date]);
         }
+
+        // Mark the supplier's invitation as answered
+        await query(connection, `
+            UPDATE RFQ_Supplier SET status = 'responded'
+            WHERE rfq_id = ? AND supplier_id = ?
+        `, [rfq_id, supplier_id]);
 
         await commitTransaction(connection);
         transactionStarted = false;
