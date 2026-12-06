@@ -215,6 +215,14 @@ router.delete('/:rfqId/:supplierId', async (req, res) => {
     const supplierId = String(req.params.supplierId || '').trim();
 
     try {
+        const rfqRows = await query(router.connection,
+            `SELECT status FROM RFQ WHERE rfq_id = ?`, [rfqId]);
+
+        if (rfqRows.length === 0) return res.status(404).send('RFQ not found.');
+        if (rfqRows[0].status === 'closed') {
+            return res.status(400).send('Invitations of a closed RFQ cannot be changed.');
+        }
+
         const quotations = await query(router.connection, `
             SELECT quotation_id FROM Quotation
             WHERE rfq_id = ? AND supplier_id = ?
