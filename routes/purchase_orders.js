@@ -166,14 +166,52 @@ router.post('/add', async (req, res) => {
         return res.status(400).send('Invalid status.');
     }
 
+    const connection = router.connection;
+    let transactionStarted = false;
+
     try {
-        await query(router.connection, `
+        await beginTransaction(connection);
+        transactionStarted = true;
+
+        // Only an accepted quotation can become a purchase order
+        const quotationRows = await query(connection,
+            `SELECT status FROM Quotation WHERE quotation_id = ? FOR UPDATE`,
+            [quotation_id]
+        );
+        if (quotationRows.length === 0 || quotationRows[0].status !== 'accepted') {
+            await rollbackTransaction(connection);
+            return res.status(400).send('Only an accepted Quotation can be turned into a Purchase Order.');
+        }
+
+        const quotationItems = await query(connection, `
+            SELECT quotation_item_id, quantity, unit_price
+            FROM Quotation_Item
+            WHERE quotation_id = ?
+        `, [quotation_id]);
+
+        if (quotationItems.length === 0) {
+            await rollbackTransaction(connection);
+            return res.status(400).send('The selected Quotation has no items.');
+        }
+
+        await query(connection, `
             INSERT INTO PurchaseOrder (po_id, quotation_id, created_by, status)
             VALUES (?, ?, ?, ?)
         `, [po_id, quotation_id, created_by, status]);
 
+        // Copy every quotation item into the PO with the agreed price
+        for (const item of quotationItems) {
+            await query(connection, `
+                INSERT INTO PO_Item (po_item_id, po_id, quotation_item_id, quantity, agreed_unit_price)
+                VALUES (?, ?, ?, ?, ?)
+            `, [generateId('POI_'), po_id, item.quotation_item_id, item.quantity, item.unit_price]);
+        }
+
+        await commitTransaction(connection);
+        transactionStarted = false;
         return sendSuccess(req, res);
     } catch (err) {
+        if (transactionStarted) await rollbackTransaction(connection);
         return handleDatabaseError(res, err, 'create');
     }
 });
