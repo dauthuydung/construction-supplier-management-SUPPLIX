@@ -50,10 +50,17 @@
                         {{/each}}
                     </select>
                     <div class="form-text">
-                        {{#if po.isFinal}}
+                        {{#if po.isDeliveryDriven}}
+                        The status now follows the delivery:
+                        creating a delivery moves it to <strong>in progress</strong>,
+                        and marking the delivery as delivered makes it <strong>fulfilled</strong>.
+                        <a href="/deliveries/"
+                           hx-get="/deliveries/"
+                           hx-target="#main">Go to Deliveries</a>
+                        {{else if po.isFinal}}
                         This Purchase Order is <strong>{{po.status}}</strong>; its status can no longer change.
                         {{else}}
-                        Flow: Draft → Pending → Accepted / Rejected → In Progress → Fulfilled.
+                        Flow: Draft → Pending → Accepted / Rejected, then In Progress → Fulfilled through the delivery.
                         Only the next allowed step is listed.
                         {{/if}}
                     </div>

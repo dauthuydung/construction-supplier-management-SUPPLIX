@@ -85,6 +85,57 @@
 
     </div>
 
+    <!-- DELIVERY -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4 {{#if delivery.is_overdue}}border border-danger{{/if}}">
+        <div class="card-body p-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <h5 class="fw-bold mb-0"><i class="bi bi-truck me-2"></i>Delivery</h5>
+                {{#if delivery}}
+                <a href="/deliveries/edit/{{delivery.delivery_id}}"
+                   hx-get="/deliveries/edit/{{delivery.delivery_id}}"
+                   hx-target="#main"
+                   class="btn btn-sm btn-outline-primary">
+                    <i class="bi bi-pencil-square me-1"></i>Update Delivery
+                </a>
+                {{/if}}
+                {{#if canCreateDelivery}}
+                <a href="/deliveries/add?po_id={{po.po_id}}"
+                   hx-get="/deliveries/add?po_id={{po.po_id}}"
+                   hx-target="#main"
+                   class="btn btn-sm btn-primary">
+                    <i class="bi bi-truck me-1"></i>Create Delivery
+                </a>
+                {{/if}}
+            </div>
+
+            {{#if delivery}}
+            <dl class="row mb-0 mt-3">
+                <dt class="col-sm-3">Status</dt>
+                <dd class="col-sm-9"><span class="badge {{statusBadge delivery.status}}">{{delivery.status}}</span></dd>
+                <dt class="col-sm-3">Estimated Date</dt>
+                <dd class="col-sm-9">
+                    {{delivery.estimated_date}}
+                    {{#if delivery.is_overdue}}<span class="text-danger fw-semibold ms-2"><i class="bi bi-alarm-fill"></i> overdue</span>{{/if}}
+                </dd>
+                <dt class="col-sm-3">Delivered On</dt>
+                <dd class="col-sm-9">{{#if delivery.actual_date}}{{delivery.actual_date}}{{else}}<span class="text-muted">—</span>{{/if}}</dd>
+                {{#if delivery.delay_reason}}
+                <dt class="col-sm-3">Delay Reason</dt>
+                <dd class="col-sm-9 text-danger">{{delivery.delay_reason}}</dd>
+                {{/if}}
+            </dl>
+            {{else}}
+            <p class="text-muted mb-0 mt-3">
+                {{#if canCreateDelivery}}
+                The supplier accepted this order. Create a delivery when the materials are dispatched.
+                {{else}}
+                A delivery can be created after the supplier accepts this purchase order.
+                {{/if}}
+            </p>
+            {{/if}}
+        </div>
+    </div>
+
     <div class="card border-0 shadow-sm rounded-4">
         <div class="card-body p-4">
             <h5 class="fw-bold mb-3">Ordered Items</h5>

@@ -87,14 +87,18 @@ const STATUS_LABELS = {
     fulfilled: 'Fulfilled'
 };
 
+// After acceptance the PO follows its delivery (routes/deliveries.js):
+// creating a delivery -> in_progress, delivery delivered -> fulfilled
 const NEXT_STATUSES = {
     draft: ['pending'],
     pending: ['accepted', 'rejected'],
-    accepted: ['in_progress'],
-    in_progress: ['fulfilled'],
+    accepted: [],
+    in_progress: [],
     rejected: [],
     fulfilled: []
 };
+
+const DELIVERY_DRIVEN_STATUSES = ['accepted', 'in_progress'];
 
 // Statuses a new PO may start with
 const INITIAL_STATUSES = ['draft', 'pending'];
@@ -305,6 +309,7 @@ router.get('/edit/:id', async (req, res) => {
         const po = rows[0];
         po.statusOptions = statusOptions(po.status);
         po.isFinal = (NEXT_STATUSES[po.status] || []).length === 0;
+        po.isDeliveryDriven = DELIVERY_DRIVEN_STATUSES.includes(po.status);
 
         const quotations = await query(router.connection, `
             SELECT q.quotation_id, q.rfq_id, q.supplier_id, s.company_name
@@ -503,11 +508,21 @@ router.get('/view/:id', async (req, res) => {
             item.line_total = formatMoney(lineTotal);
         });
 
+        const deliveryRows = await query(connection, `
+            SELECT delivery_id, status, delay_reason,
+                   DATE_FORMAT(estimated_date, '%Y-%m-%d') AS estimated_date,
+                   DATE_FORMAT(actual_date, '%Y-%m-%d') AS actual_date,
+                   (status <> 'delivered' AND estimated_date < CURDATE()) AS is_overdue
+            FROM Delivery WHERE po_id = ?
+        `, [poId]);
+
         return res.render('purchase_orders/view', {
             layout: false,
             po,
             items,
-            total: formatMoney(total)
+            total: formatMoney(total),
+            delivery: deliveryRows[0] || null,
+            canCreateDelivery: deliveryRows.length === 0 && po.status === 'accepted'
         });
     } catch (err) {
         console.error('Error loading Purchase Order detail:', err);
