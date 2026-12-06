@@ -70,6 +70,10 @@ function toArray(value) {
 
 function handleDatabaseError(res, err, action) {
     console.error('Quotation ' + action + ' error:', err);
+    // Business rule rejected by a database trigger (SIGNAL SQLSTATE '45000')
+    if (err.code === 'ER_SIGNAL_EXCEPTION') {
+        return res.status(400).send('Rule check failed: ' + err.sqlMessage);
+    }
     if (err.code === 'ER_DUP_ENTRY') {
         const message = String(err.sqlMessage || err.message || '');
         if (message.includes('uq_one_accepted_quotation')) {
