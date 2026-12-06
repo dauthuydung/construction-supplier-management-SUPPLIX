@@ -50,6 +50,27 @@
                                 {{#if statusAccepted}}<span class="badge bg-success">accepted</span>{{/if}}
                                 {{#if statusRejected}}<span class="badge bg-danger">rejected</span>{{/if}}
                                 {{#if po_id}}<span class="badge bg-light text-dark border">PO: {{po_id}}</span>{{/if}}
+                                {{#if canAccept}}
+                                <div class="mt-2">
+                                    <button type="button"
+                                            class="btn btn-sm btn-success"
+                                            hx-post="/quotations/accept/{{quotation_id}}"
+                                            hx-target="#main"
+                                            hx-confirm="Accept {{company_name}} ({{quotation_id}})? All other quotations for this RFQ will be rejected and the RFQ will be closed.">
+                                        <i class="bi bi-check2-circle me-1"></i>Accept
+                                    </button>
+                                </div>
+                                {{/if}}
+                                {{#if canCreatePo}}
+                                <div class="mt-2">
+                                    <a href="/purchase_orders/add?quotation_id={{quotation_id}}"
+                                       hx-get="/purchase_orders/add?quotation_id={{quotation_id}}"
+                                       hx-target="#main"
+                                       class="btn btn-sm btn-primary">
+                                        <i class="bi bi-cart-plus me-1"></i>Create PO
+                                    </a>
+                                </div>
+                                {{/if}}
                             </th>
                             {{/each}}
                         </tr>

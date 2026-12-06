@@ -600,6 +600,13 @@ router.get('/compare/:rfqId', async (req, res) => {
             q.statusRejected = q.status === 'rejected';
         });
 
+        // Once any quotation of this RFQ has a PO, the decision is final
+        const decisionLocked = quotations.some(q => q.po_id);
+        quotations.forEach(q => {
+            q.canAccept = !decisionLocked && q.status !== 'accepted' && q.covered > 0;
+            q.canCreatePo = q.status === 'accepted' && !q.po_id;
+        });
+
         return res.render('quotations/compare', {
             layout: false,
             rfq: rfqRows[0],
@@ -611,6 +618,79 @@ router.get('/compare/:rfqId', async (req, res) => {
     } catch (err) {
         console.error('Error loading quotation comparison:', err);
         return res.status(500).send('Database error');
+    }
+});
+
+// =====================================
+// 8. ACCEPT ONE QUOTATION
+// Accepts the chosen quotation, rejects the other quotations
+// of the same RFQ, closes the RFQ, then opens the Create PO form.
+// =====================================
+
+router.post('/accept/:id', async (req, res) => {
+    const quotationId = String(req.params.id || '').trim();
+    const connection = router.connection;
+    let transactionStarted = false;
+
+    try {
+        await beginTransaction(connection);
+        transactionStarted = true;
+
+        const rows = await query(connection,
+            `SELECT quotation_id, rfq_id FROM Quotation WHERE quotation_id = ? FOR UPDATE`,
+            [quotationId]
+        );
+        if (rows.length === 0) {
+            await rollbackTransaction(connection);
+            return res.status(404).send('Quotation not found.');
+        }
+
+        const rfqId = rows[0].rfq_id;
+
+        // The decision cannot change after a PO has been created for this RFQ
+        const existingPo = await query(connection, `
+            SELECT po.po_id
+            FROM PurchaseOrder po
+            JOIN Quotation q ON po.quotation_id = q.quotation_id
+            WHERE q.rfq_id = ?
+        `, [rfqId]);
+        if (existingPo.length > 0) {
+            await rollbackTransaction(connection);
+            return res.status(409).send(
+                'Purchase Order ' + existingPo[0].po_id + ' already exists for RFQ ' + rfqId +
+                ', so the selected supplier cannot be changed.'
+            );
+        }
+
+        // Reject the others first so the "one accepted per RFQ" constraint holds
+        await query(connection, `
+            UPDATE Quotation SET status = 'rejected'
+            WHERE rfq_id = ? AND quotation_id <> ?
+        `, [rfqId, quotationId]);
+
+        await query(connection,
+            `UPDATE Quotation SET status = 'accepted' WHERE quotation_id = ?`,
+            [quotationId]
+        );
+
+        // A supplier has been chosen, so the RFQ stops taking quotations
+        await query(connection,
+            `UPDATE RFQ SET status = 'closed' WHERE rfq_id = ?`,
+            [rfqId]
+        );
+
+        await commitTransaction(connection);
+        transactionStarted = false;
+
+        const next = '/purchase_orders/add?quotation_id=' + encodeURIComponent(quotationId);
+        if (req.get('HX-Request')) {
+            res.set('HX-Redirect', next);
+            return res.sendStatus(200);
+        }
+        return res.redirect(next);
+    } catch (err) {
+        if (transactionStarted) await rollbackTransaction(connection);
+        return handleDatabaseError(res, err, 'accept');
     }
 });
 

@@ -138,10 +138,15 @@ router.get('/add', async (req, res) => {
             'SELECT user_id, name FROM `User` WHERE role = \'GC\' ORDER BY name ASC'
         );
 
+        // Coming from "Accept" on the comparison page: preselect that quotation
+        const preselected = String(req.query.quotation_id || '').trim();
+        quotations.forEach(q => { q.selected = q.quotation_id === preselected; });
+
         return res.render('purchase_orders/add', {
             layout: false,
             quotations,
-            users
+            users,
+            preselected: quotations.some(q => q.selected) ? preselected : null
         });
     } catch (err) {
         console.error('Error loading Create PO form:', err);
