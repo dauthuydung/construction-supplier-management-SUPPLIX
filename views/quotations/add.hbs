@@ -36,7 +36,8 @@
                         <option value="">Select RFQ + Supplier</option>
                         {{#each rfqSuppliers}}
                         <option value="{{rfq_id}}"
-                                data-supplier="{{supplier_id}}">
+                                data-supplier="{{supplier_id}}"
+                                {{#if selected}}selected{{/if}}>
                             RFQ: {{rfq_id}} — {{company_name}} ({{supplier_id}})
                         </option>
                         {{/each}}
@@ -148,4 +149,10 @@
         html += `</tbody></table></div>`;
         container.innerHTML = html;
     };
+
+    // When opened from "Quote" on the invitation page, load the items right away
+    (function () {
+        const select = document.getElementById('rfq-supplier-select');
+        if (select && select.value) window.onRFQSupplierChange(select);
+    })();
 </script>

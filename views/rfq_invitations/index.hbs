@@ -95,7 +95,24 @@
                                         {{#if statusDeclined}}<span class="badge bg-danger">declined</span>{{/if}}
                                     </td>
                                     <td>{{#if quotation_id}}{{quotation_id}}{{else}}<span class="text-muted">—</span>{{/if}}</td>
-                                    <td class="text-end">
+                                    <td class="text-end text-nowrap">
+                                        {{#if canRespond}}
+                                        <a href="/quotations/add?rfq_id={{../rfq.rfq_id}}&supplier_id={{supplier_id}}"
+                                           hx-get="/quotations/add?rfq_id={{../rfq.rfq_id}}&supplier_id={{supplier_id}}"
+                                           hx-target="#main"
+                                           class="btn btn-sm btn-outline-primary"
+                                           title="Supplier sends a quotation">
+                                            <i class="bi bi-send me-1"></i>Quote
+                                        </a>
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-warning"
+                                                hx-post="/rfq_invitations/{{../rfq.rfq_id}}/{{supplier_id}}/decline"
+                                                hx-target="#main"
+                                                hx-confirm="{{company_name}} declines this RFQ and will not send a quotation?"
+                                                title="Supplier does not want the business">
+                                            <i class="bi bi-hand-thumbs-down me-1"></i>Decline
+                                        </button>
+                                        {{/if}}
                                         {{#if canRemove}}
                                         <button type="button"
                                                 class="btn btn-sm btn-outline-danger"

@@ -203,6 +203,13 @@ router.get('/add', async (req, res) => {
             ORDER BY ri.rfq_id ASC
         `);
 
+        // Coming from "Quote" on the invitation page: preselect that RFQ + supplier
+        const preRfq = String(req.query.rfq_id || '').trim();
+        const preSupplier = String(req.query.supplier_id || '').trim();
+        rfqSuppliers.forEach(rs => {
+            rs.selected = rs.rfq_id === preRfq && rs.supplier_id === preSupplier;
+        });
+
         return res.render('quotations/add', {
             layout: false,
             rfqSuppliers,

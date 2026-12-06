@@ -25,7 +25,8 @@ async function loadInvitationPage(connection, rfqId) {
             r.rfq_id,
             r.project_id,
             r.status,
-            DATE_FORMAT(r.deadline, '%Y-%m-%d') AS deadline
+            DATE_FORMAT(r.deadline, '%Y-%m-%d') AS deadline,
+            r.deadline < CURDATE() AS is_past_deadline
         FROM RFQ r
         WHERE r.rfq_id = ?
     `, [rfqId]);
@@ -34,6 +35,8 @@ async function loadInvitationPage(connection, rfqId) {
 
     const rfq = rfqRows[0];
     rfq.isClosed = rfq.status === 'closed';
+    // Suppliers can respond only while the RFQ is open and before its deadline
+    rfq.acceptsResponses = rfq.status === 'open' && !rfq.is_past_deadline;
 
     const items = await query(connection, `
         SELECT m.material_id, m.name AS material_name, m.unit, ri.quantity
@@ -66,6 +69,8 @@ async function loadInvitationPage(connection, rfqId) {
         row.statusDeclined  = row.status === 'declined';
         // An invitation can only be removed before the supplier responds
         row.canRemove = !row.quotation_id && !rfq.isClosed;
+        // The invited supplier decides: send a quotation or decline
+        row.canRespond = row.statusInvited && !row.quotation_id && rfq.acceptsResponses;
     });
 
     // Recommended: suppliers whose catalogue contains materials of this RFQ
@@ -207,7 +212,56 @@ router.post('/:rfqId/invite', async (req, res) => {
 });
 
 // =====================================
-// 4. REMOVE AN INVITATION (only before a quotation exists)
+// 4. SUPPLIER DECLINES AN INVITATION
+// The supplier does not want the business, so it will not send a quotation.
+// =====================================
+
+router.post('/:rfqId/:supplierId/decline', async (req, res) => {
+    const rfqId = String(req.params.rfqId || '').trim();
+    const supplierId = String(req.params.supplierId || '').trim();
+
+    try {
+        const rows = await query(router.connection, `
+            SELECT rs.status AS invitation_status, r.status AS rfq_status,
+                   (SELECT q.quotation_id FROM Quotation q
+                    WHERE q.rfq_id = rs.rfq_id AND q.supplier_id = rs.supplier_id) AS quotation_id
+            FROM RFQ_Supplier rs
+            JOIN RFQ r ON rs.rfq_id = r.rfq_id
+            WHERE rs.rfq_id = ? AND rs.supplier_id = ?
+        `, [rfqId, supplierId]);
+
+        if (rows.length === 0) return res.status(404).send('Invitation not found.');
+
+        const invitation = rows[0];
+        if (invitation.rfq_status !== 'open') {
+            return res.status(400).send('Only invitations of an open RFQ can be declined.');
+        }
+        if (invitation.quotation_id) {
+            return res.status(409).send(
+                'This supplier already sent Quotation ' + invitation.quotation_id + '. Delete the quotation first.'
+            );
+        }
+        if (invitation.invitation_status !== 'invited') {
+            return res.status(409).send('This invitation is already ' + invitation.invitation_status + '.');
+        }
+
+        await query(router.connection, `
+            UPDATE RFQ_Supplier SET status = 'declined'
+            WHERE rfq_id = ? AND supplier_id = ?
+        `, [rfqId, supplierId]);
+
+        return await renderInvitationPage(req, res, rfqId, {
+            type: 'warning',
+            text: 'Supplier ' + supplierId + ' declined the RFQ.'
+        });
+    } catch (err) {
+        console.error('Error declining invitation:', err);
+        return res.status(500).send('Unable to decline the invitation. Please try again.');
+    }
+});
+
+// =====================================
+// 5. REMOVE AN INVITATION (only before a quotation exists)
 // =====================================
 
 router.delete('/:rfqId/:supplierId', async (req, res) => {
