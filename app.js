@@ -101,10 +101,14 @@ function loadDashboardStats(callback) {
         }
 
         const stats = rows[0];
+        // A dashboard summary only needs cents
         stats.po_value = Number(stats.po_value).toLocaleString('en-US', {
             minimumFractionDigits: 2,
-            maximumFractionDigits: 4
+            maximumFractionDigits: 2
         });
+        stats.open_deliveries_label = stats.open_deliveries === 1
+            ? '1 delivery'
+            : stats.open_deliveries + ' deliveries';
 
         // Delivery alerts (MVP: shown on the dashboard, no notification table):
         // delayed deliveries and deliveries past their estimated date
