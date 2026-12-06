@@ -165,7 +165,13 @@ app.use('/quotations', quotations);
 const purchaseOrders = require('./routes/purchase_orders');
 purchaseOrders.connection = connection;
 app.use('/purchase_orders', purchaseOrders);
+// =====================================
+// 11. SUPPLIER MATERIAL MANAGEMENT ROUTES
+// =====================================
 
+const supplierMaterials = require('./routes/supplier_materials');
+supplierMaterials.connection = connection;
+app.use('/supplier_materials', supplierMaterials);
 app.listen(PORT, () => {
     console.log(`SUPPLIX web server listening on port ${PORT}!`);
 });
