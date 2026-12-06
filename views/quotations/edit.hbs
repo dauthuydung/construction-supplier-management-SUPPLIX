@@ -20,6 +20,16 @@
                   hx-target="#main"
                   hx-swap="innerHTML">
 
+                {{#if quotation.po_id}}
+                <div class="alert alert-warning">
+                    <i class="bi bi-lock-fill me-2"></i>
+                    This quotation is locked because Purchase Order
+                    <strong>{{quotation.po_id}}</strong> was created from it.
+                </div>
+                {{/if}}
+
+                <fieldset {{#if quotation.po_id}}disabled{{/if}}>
+
                 <h5 class="fw-bold mb-4">Quotation Information</h5>
 
                 <div class="mb-3">
@@ -115,6 +125,8 @@
                        hx-target="#main"
                        class="btn btn-outline-secondary">Cancel</a>
                 </div>
+
+                </fieldset>
 
             </form>
         </div>

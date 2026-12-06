@@ -66,6 +66,11 @@
                             </td>
                             <td>{{created_at}}</td>
                             <td>
+                                {{#if po_id}}
+                                <span class="badge bg-light text-dark border">
+                                    <i class="bi bi-lock-fill me-1"></i>PO: {{po_id}}
+                                </span>
+                                {{else}}
                                 <div class="d-flex gap-2">
                                     <a href="/quotations/edit/{{quotation_id}}"
                                        hx-get="/quotations/edit/{{quotation_id}}"
@@ -82,6 +87,7 @@
                                         <i class="bi bi-trash me-1"></i>Delete
                                     </button>
                                 </div>
+                                {{/if}}
                             </td>
                         </tr>
                         {{else}}

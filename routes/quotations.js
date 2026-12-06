@@ -92,6 +92,16 @@ function handleDatabaseError(res, err, action) {
     return res.status(500).send('Unable to ' + action + ' Quotation. Please try again.');
 }
 
+// Returns the PO ID linked to a quotation, or null if no PO exists yet.
+// A quotation that already has a PO is locked (cannot be edited or deleted).
+async function getLinkedPoId(connection, quotationId) {
+    const rows = await query(connection,
+        `SELECT po_id FROM PurchaseOrder WHERE quotation_id = ?`,
+        [quotationId]
+    );
+    return rows.length > 0 ? rows[0].po_id : null;
+}
+
 function sendSuccess(req, res) {
     if (req.get('HX-Request')) {
         res.set('HX-Redirect', '/quotations/');
@@ -115,7 +125,9 @@ router.get('/', async (req, res) => {
             s.company_name AS supplier_name,
             q.delivery_terms,
             q.status,
-            DATE_FORMAT(q.created_at, '%Y-%m-%d %H:%i') AS created_at
+            DATE_FORMAT(q.created_at, '%Y-%m-%d %H:%i') AS created_at,
+            (SELECT po.po_id FROM PurchaseOrder po
+             WHERE po.quotation_id = q.quotation_id) AS po_id
         FROM Quotation q
         LEFT JOIN Supplier s ON q.supplier_id = s.supplier_id
     `;
@@ -275,6 +287,7 @@ router.get('/edit/:id', async (req, res) => {
         quotation.statusPending  = quotation.status === 'pending';
         quotation.statusAccepted = quotation.status === 'accepted';
         quotation.statusRejected = quotation.status === 'rejected';
+        quotation.po_id = await getLinkedPoId(router.connection, quotationId);
 
         const items = await query(router.connection, `
             SELECT
@@ -349,6 +362,12 @@ router.post('/edit/:id', async (req, res) => {
             return res.status(404).send('Quotation not found.');
         }
 
+        const linkedPoId = await getLinkedPoId(connection, quotationId);
+        if (linkedPoId) {
+            await rollbackTransaction(connection);
+            return res.status(409).send('Quotation is locked because Purchase Order ' + linkedPoId + ' was created from it.');
+        }
+
         await query(connection, `
             UPDATE Quotation SET delivery_terms = ?, status = ?
             WHERE quotation_id = ?
@@ -405,6 +424,12 @@ router.delete('/delete/:id', async (req, res) => {
         if (existing.length === 0) {
             await rollbackTransaction(connection);
             return res.status(404).send('Quotation not found.');
+        }
+
+        const linkedPoId = await getLinkedPoId(connection, quotationId);
+        if (linkedPoId) {
+            await rollbackTransaction(connection);
+            return res.status(409).send('Quotation cannot be deleted because Purchase Order ' + linkedPoId + ' was created from it.');
         }
 
         await query(connection,
