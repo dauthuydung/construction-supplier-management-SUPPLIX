@@ -42,7 +42,7 @@
                         <option value="">Select Quotation</option>
                         {{#each quotations}}
                         <option value="{{quotation_id}}" {{#if selected}}selected{{/if}}>
-                            {{quotation_id}} — RFQ: {{rfq_id}} — {{company_name}} ({{supplier_id}})
+                            {{quotation_id}} — RFQ: {{rfq_id}} — {{company_name}} ({{supplier_id}}) — issued by {{owner_name}}
                         </option>
                         {{/each}}
                     </select>
@@ -50,12 +50,12 @@
 
                 <div class="mb-3">
                     <label class="form-label fw-semibold">Created By</label>
-                    <select name="created_by" class="form-select" required>
-                        <option value="">Select User</option>
-                        {{#each users}}
-                        <option value="{{user_id}}">{{name}} ({{user_id}})</option>
-                        {{/each}}
-                    </select>
+                    <div class="form-control bg-light text-muted">
+                        The general contractor who owns the RFQ's project
+                    </div>
+                    <div class="form-text">
+                        Set automatically: only the project owner may issue a Purchase Order.
+                    </div>
                 </div>
 
                 <div class="mb-4">

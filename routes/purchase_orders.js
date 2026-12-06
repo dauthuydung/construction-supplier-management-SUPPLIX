@@ -185,18 +185,19 @@ router.get('/', async (req, res) => {
 
 router.get('/add', async (req, res) => {
     try {
+        // The PO is issued by the GC who owns the RFQ's project
         const quotations = await query(router.connection, `
-            SELECT q.quotation_id, q.rfq_id, q.supplier_id, s.company_name
+            SELECT q.quotation_id, q.rfq_id, q.supplier_id, s.company_name,
+                   r.project_id, u.user_id AS owner_id, u.name AS owner_name
             FROM Quotation q
             JOIN Supplier s ON q.supplier_id = s.supplier_id
+            JOIN RFQ r ON q.rfq_id = r.rfq_id
+            JOIN Project p ON r.project_id = p.project_id
+            JOIN ` + '`User`' + ` u ON p.owner_user_id = u.user_id
             WHERE q.status = 'accepted'
             AND q.quotation_id NOT IN (SELECT quotation_id FROM PurchaseOrder)
             ORDER BY q.quotation_id ASC
         `);
-
-        const users = await query(router.connection,
-            'SELECT user_id, name FROM `User` WHERE role = \'GC\' ORDER BY name ASC'
-        );
 
         // Coming from "Accept" on the comparison page: preselect that quotation
         const preselected = String(req.query.quotation_id || '').trim();
@@ -205,7 +206,6 @@ router.get('/add', async (req, res) => {
         return res.render('purchase_orders/add', {
             layout: false,
             quotations,
-            users,
             preselected: quotations.some(q => q.selected) ? preselected : null
         });
     } catch (err) {
@@ -221,12 +221,10 @@ router.get('/add', async (req, res) => {
 router.post('/add', async (req, res) => {
     const po_id = String(req.body.po_id || '').trim();
     const quotation_id = String(req.body.quotation_id || '').trim();
-    const created_by = String(req.body.created_by || '').trim();
     const status = String(req.body.status || '').trim();
 
     if (!po_id || po_id.length > 20) return res.status(400).send('Invalid PO ID.');
     if (!quotation_id) return res.status(400).send('Please select a Quotation.');
-    if (!created_by) return res.status(400).send('Please select a User.');
     if (!INITIAL_STATUSES.includes(status)) {
         return res.status(400).send('A new Purchase Order must start as Draft or Pending.');
     }
@@ -239,14 +237,21 @@ router.post('/add', async (req, res) => {
         transactionStarted = true;
 
         // Only an accepted quotation can become a purchase order
-        const quotationRows = await query(connection,
-            `SELECT status FROM Quotation WHERE quotation_id = ? FOR UPDATE`,
-            [quotation_id]
-        );
+        const quotationRows = await query(connection, `
+            SELECT q.status, p.owner_user_id
+            FROM Quotation q
+            JOIN RFQ r ON q.rfq_id = r.rfq_id
+            JOIN Project p ON r.project_id = p.project_id
+            WHERE q.quotation_id = ?
+            FOR UPDATE
+        `, [quotation_id]);
         if (quotationRows.length === 0 || quotationRows[0].status !== 'accepted') {
             await rollbackTransaction(connection);
             return res.status(400).send('Only an accepted Quotation can be turned into a Purchase Order.');
         }
+
+        // The GC who owns the project issues the PO (also required by trg_po_owner)
+        const created_by = quotationRows[0].owner_user_id;
 
         const quotationItems = await query(connection, `
             SELECT quotation_item_id, quantity, unit_price
