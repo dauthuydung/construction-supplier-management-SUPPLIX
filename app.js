@@ -172,12 +172,46 @@ app.use('/rfqs', rfqs);
 const PORT = 80;
 
 // =====================================
+// HTMX ERROR ALERTS
+// htmx 4 swaps error responses into the target, which replaced the whole
+// form with a line of text. For HTMX requests, show the error message as
+// a Bootstrap alert in #toast instead and keep the current page.
+// =====================================
+
+function escapeHtml(text) {
+    return String(text)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+function htmxErrorAlerts(req, res, next) {
+    if (!req.get('HX-Request')) return next();
+
+    const originalSend = res.send.bind(res);
+    res.send = function (body) {
+        if (res.statusCode >= 400 && typeof body === 'string') {
+            res.set('HX-Retarget', '#toast');
+            res.set('HX-Reswap', 'innerHTML');
+            body = `
+                <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                    <i class="bi bi-exclamation-octagon-fill me-2"></i>${escapeHtml(body)}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>`;
+        }
+        return originalSend(body);
+    };
+    next();
+}
+
+// =====================================
 // 9. QUOTATION MANAGEMENT ROUTES
 // =====================================
 
 const quotations = require('./routes/quotations');
 quotations.connection = connection;
-app.use('/quotations', quotations);
+app.use('/quotations', htmxErrorAlerts, quotations);
 
 // =====================================
 // 10. PURCHASE ORDER MANAGEMENT ROUTES
@@ -185,7 +219,7 @@ app.use('/quotations', quotations);
 
 const purchaseOrders = require('./routes/purchase_orders');
 purchaseOrders.connection = connection;
-app.use('/purchase_orders', purchaseOrders);
+app.use('/purchase_orders', htmxErrorAlerts, purchaseOrders);
 // =====================================
 // 11. SUPPLIER MATERIAL MANAGEMENT ROUTES
 // =====================================
@@ -200,7 +234,7 @@ app.use('/supplier_materials', supplierMaterials);
 
 const rfqInvitations = require('./routes/rfq_invitations');
 rfqInvitations.connection = connection;
-app.use('/rfq_invitations', rfqInvitations);
+app.use('/rfq_invitations', htmxErrorAlerts, rfqInvitations);
 
 app.listen(PORT, () => {
     console.log(`SUPPLIX web server listening on port ${PORT}!`);

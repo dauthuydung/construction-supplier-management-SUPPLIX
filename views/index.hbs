@@ -159,6 +159,13 @@
                 padding: 15px;
             }
         }
+
+        /* Error alerts from HTMX requests stay visible while scrolling */
+        #toast {
+            position: sticky;
+            top: 12px;
+            z-index: 1050;
+        }
     </style>
 </head>
 
@@ -198,6 +205,13 @@
 
     </div>
 </div>
+
+<script>
+    // Clear the previous error alert when a new HTMX request starts
+    document.addEventListener('htmx:before:request', function () {
+        document.getElementById('toast').innerHTML = '';
+    });
+</script>
 
 </body>
 </html>
