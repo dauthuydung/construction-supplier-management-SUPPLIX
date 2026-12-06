@@ -62,12 +62,11 @@
                     <label class="form-label fw-semibold">Status</label>
                     <select name="status" class="form-select" required>
                         <option value="draft">Draft</option>
-                        <option value="pending">Pending</option>
-                        <option value="accepted">Accepted</option>
-                        <option value="rejected">Rejected</option>
-                        <option value="in_progress">In Progress</option>
-                        <option value="fulfilled">Fulfilled</option>
+                        <option value="pending">Pending (send to supplier now)</option>
                     </select>
+                    <div class="form-text">
+                        A draft can still be deleted. Once pending, the PO has been sent to the supplier.
+                    </div>
                 </div>
 
                 <hr class="my-4">

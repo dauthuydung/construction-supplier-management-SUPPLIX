@@ -62,6 +62,49 @@ function handleDatabaseError(res, err, action) {
     return res.status(500).send('Unable to ' + action + ' Purchase Order. Please try again.');
 }
 
+// =====================================
+// PO STATUS FLOW
+// draft -> pending -> accepted -> in_progress -> fulfilled
+//                  -> rejected
+// =====================================
+
+const STATUS_LABELS = {
+    draft: 'Draft',
+    pending: 'Pending (sent to supplier)',
+    accepted: 'Accepted by supplier',
+    rejected: 'Rejected by supplier',
+    in_progress: 'In Progress',
+    fulfilled: 'Fulfilled'
+};
+
+const NEXT_STATUSES = {
+    draft: ['pending'],
+    pending: ['accepted', 'rejected'],
+    accepted: ['in_progress'],
+    in_progress: ['fulfilled'],
+    rejected: [],
+    fulfilled: []
+};
+
+// Statuses a new PO may start with
+const INITIAL_STATUSES = ['draft', 'pending'];
+
+// A PO can be deleted only before it is sent, or after the supplier rejected it
+const DELETABLE_STATUSES = ['draft', 'rejected'];
+
+function canChangeStatus(from, to) {
+    return from === to || (NEXT_STATUSES[from] || []).includes(to);
+}
+
+// Options for the status dropdown: the current status plus allowed next steps
+function statusOptions(current) {
+    return [current, ...(NEXT_STATUSES[current] || [])].map(value => ({
+        value,
+        label: STATUS_LABELS[value] || value,
+        selected: value === current
+    }));
+}
+
 function sendSuccess(req, res) {
     if (req.get('HX-Request')) {
         res.set('HX-Redirect', '/purchase_orders/');
@@ -111,7 +154,10 @@ router.get('/', async (req, res) => {
 
     try {
         const purchase_orders = await query(router.connection, sql, params);
-        purchase_orders.forEach(po => { po.total_amount = formatMoney(po.total_amount); });
+        purchase_orders.forEach(po => {
+            po.total_amount = formatMoney(po.total_amount);
+            po.canDelete = DELETABLE_STATUSES.includes(po.status);
+        });
         return res.render('purchase_orders/index', {
             layout: false,
             purchase_orders,
@@ -171,8 +217,8 @@ router.post('/add', async (req, res) => {
     if (!po_id || po_id.length > 20) return res.status(400).send('Invalid PO ID.');
     if (!quotation_id) return res.status(400).send('Please select a Quotation.');
     if (!created_by) return res.status(400).send('Please select a User.');
-    if (!['draft', 'pending', 'accepted', 'rejected', 'in_progress', 'fulfilled'].includes(status)) {
-        return res.status(400).send('Invalid status.');
+    if (!INITIAL_STATUSES.includes(status)) {
+        return res.status(400).send('A new Purchase Order must start as Draft or Pending.');
     }
 
     const connection = router.connection;
@@ -242,12 +288,8 @@ router.get('/edit/:id', async (req, res) => {
         if (rows.length === 0) return res.status(404).send('Purchase Order not found.');
 
         const po = rows[0];
-        po.statusDraft      = po.status === 'draft';
-        po.statusPending    = po.status === 'pending';
-        po.statusAccepted   = po.status === 'accepted';
-        po.statusRejected   = po.status === 'rejected';
-        po.statusInProgress = po.status === 'in_progress';
-        po.statusFulfilled  = po.status === 'fulfilled';
+        po.statusOptions = statusOptions(po.status);
+        po.isFinal = (NEXT_STATUSES[po.status] || []).length === 0;
 
         const quotations = await query(router.connection, `
             SELECT q.quotation_id, q.rfq_id, q.supplier_id, s.company_name
@@ -300,7 +342,7 @@ router.post('/edit/:id', async (req, res) => {
     const poId = String(req.params.id || '').trim();
     const status = String(req.body.status || '').trim();
 
-    if (!['draft', 'pending', 'accepted', 'rejected', 'in_progress', 'fulfilled'].includes(status)) {
+    if (!STATUS_LABELS[status]) {
         return res.status(400).send('Invalid status.');
     }
 
@@ -312,12 +354,20 @@ router.post('/edit/:id', async (req, res) => {
         transactionStarted = true;
 
         const existing = await query(connection,
-            `SELECT po_id FROM PurchaseOrder WHERE po_id = ? FOR UPDATE`,
+            `SELECT po_id, status FROM PurchaseOrder WHERE po_id = ? FOR UPDATE`,
             [poId]
         );
         if (existing.length === 0) {
             await rollbackTransaction(connection);
             return res.status(404).send('Purchase Order not found.');
+        }
+
+        const currentStatus = existing[0].status;
+        if (!canChangeStatus(currentStatus, status)) {
+            await rollbackTransaction(connection);
+            return res.status(400).send(
+                'Status cannot change from "' + currentStatus + '" to "' + status + '".'
+            );
         }
 
         await query(connection,
@@ -350,12 +400,20 @@ router.delete('/delete/:id', async (req, res) => {
         transactionStarted = true;
 
         const existing = await query(connection,
-            `SELECT po_id FROM PurchaseOrder WHERE po_id = ? FOR UPDATE`,
+            `SELECT po_id, status FROM PurchaseOrder WHERE po_id = ? FOR UPDATE`,
             [poId]
         );
         if (existing.length === 0) {
             await rollbackTransaction(connection);
             return res.status(404).send('Purchase Order not found.');
+        }
+
+        if (!DELETABLE_STATUSES.includes(existing[0].status)) {
+            await rollbackTransaction(connection);
+            return res.status(409).send(
+                'Purchase Order ' + poId + ' is "' + existing[0].status +
+                '" and has already been sent to the supplier, so it cannot be deleted.'
+            );
         }
 
         await query(connection, `DELETE FROM PO_Item WHERE po_id = ?`, [poId]);

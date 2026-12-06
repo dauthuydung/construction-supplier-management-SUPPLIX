@@ -44,14 +44,19 @@
 
                 <div class="mb-4">
                     <label class="form-label fw-semibold">Status</label>
-                    <select name="status" class="form-select" required>
-                        <option value="draft"       {{#if po.statusDraft}}selected{{/if}}>Draft</option>
-                        <option value="pending"     {{#if po.statusPending}}selected{{/if}}>Pending</option>
-                        <option value="accepted"    {{#if po.statusAccepted}}selected{{/if}}>Accepted</option>
-                        <option value="rejected"    {{#if po.statusRejected}}selected{{/if}}>Rejected</option>
-                        <option value="in_progress" {{#if po.statusInProgress}}selected{{/if}}>In Progress</option>
-                        <option value="fulfilled"   {{#if po.statusFulfilled}}selected{{/if}}>Fulfilled</option>
+                    <select name="status" class="form-select" required {{#if po.isFinal}}disabled{{/if}}>
+                        {{#each po.statusOptions}}
+                        <option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+                        {{/each}}
                     </select>
+                    <div class="form-text">
+                        {{#if po.isFinal}}
+                        This Purchase Order is <strong>{{po.status}}</strong>; its status can no longer change.
+                        {{else}}
+                        Flow: Draft → Pending → Accepted / Rejected → In Progress → Fulfilled.
+                        Only the next allowed step is listed.
+                        {{/if}}
+                    </div>
                 </div>
 
                 {{#if poItems.length}}
@@ -82,9 +87,11 @@
                 <hr class="my-4">
 
                 <div class="d-flex gap-2">
+                    {{#unless po.isFinal}}
                     <button type="submit" class="btn btn-primary">
                         <i class="bi bi-check-circle me-2"></i>Save Changes
                     </button>
+                    {{/unless}}
                     <a href="/purchase_orders/"
                        hx-get="/purchase_orders/"
                        hx-target="#main"
