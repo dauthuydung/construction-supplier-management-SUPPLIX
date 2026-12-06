@@ -98,6 +98,7 @@
                                         <i class="bi bi-pencil-square me-1"></i>Edit
                                     </a>
                                     {{/if}}
+                                    {{#if canDelete}}
                                     <button type="button"
                                             class="btn btn-sm btn-outline-danger"
                                             hx-delete="/quotations/delete/{{quotation_id}}"
@@ -106,6 +107,7 @@
                                             hx-confirm="Are you sure you want to delete Quotation {{quotation_id}}?">
                                         <i class="bi bi-trash me-1"></i>Delete
                                     </button>
+                                    {{/if}}
                                 {{/if}}
                                 </div>
                             </td>

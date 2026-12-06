@@ -152,6 +152,7 @@ router.get('/', async (req, res) => {
         quotations.forEach(q => {
             q.total_amount = formatMoney(q.total_amount);
             q.canEdit = q.status === 'pending' && !q.po_id;
+            q.canDelete = q.status !== 'accepted' && !q.po_id;
         });
         return res.render('quotations/index', {
             layout: false,
@@ -454,7 +455,8 @@ router.delete('/delete/:id', async (req, res) => {
         transactionStarted = true;
 
         const existing = await query(connection,
-            `SELECT quotation_id FROM Quotation WHERE quotation_id = ? FOR UPDATE`,
+            `SELECT quotation_id, rfq_id, supplier_id, status
+             FROM Quotation WHERE quotation_id = ? FOR UPDATE`,
             [quotationId]
         );
         if (existing.length === 0) {
@@ -468,6 +470,12 @@ router.delete('/delete/:id', async (req, res) => {
             return res.status(409).send('Quotation cannot be deleted because Purchase Order ' + linkedPoId + ' was created from it.');
         }
 
+        // Deleting the winning quotation would leave a closed RFQ without a supplier
+        if (existing[0].status === 'accepted') {
+            await rollbackTransaction(connection);
+            return res.status(409).send('An accepted quotation cannot be deleted. Accept another quotation on the Compare page first.');
+        }
+
         await query(connection,
             `DELETE FROM Quotation_Item WHERE quotation_id = ?`,
             [quotationId]
@@ -476,6 +484,12 @@ router.delete('/delete/:id', async (req, res) => {
             `DELETE FROM Quotation WHERE quotation_id = ?`,
             [quotationId]
         );
+
+        // The supplier has no quotation any more, so it may respond again
+        await query(connection, `
+            UPDATE RFQ_Supplier SET status = 'invited'
+            WHERE rfq_id = ? AND supplier_id = ?
+        `, [existing[0].rfq_id, existing[0].supplier_id]);
 
         await commitTransaction(connection);
         transactionStarted = false;
