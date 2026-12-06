@@ -1,0 +1,94 @@
+<div class="container-fluid py-3">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold">Update Delivery</h2>
+            <p class="text-muted">
+                {{delivery.delivery_id}} · PO {{delivery.po_id}} · {{delivery.company_name}}
+            </p>
+        </div>
+        <a href="/deliveries/"
+           hx-get="/deliveries/"
+           hx-target="#main"
+           class="btn btn-outline-secondary">
+            Back to Delivery List
+        </a>
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-4">
+        <div class="card-body p-4">
+
+            {{#if delivery.isFinal}}
+            <div class="alert alert-success">
+                <i class="bi bi-check-circle-fill me-2"></i>
+                Delivered on <strong>{{delivery.actual_date}}</strong>. This delivery is complete.
+            </div>
+            {{/if}}
+
+            <form hx-post="/deliveries/edit/{{delivery.delivery_id}}"
+                  hx-target="#main"
+                  hx-swap="innerHTML">
+
+                <fieldset {{#if delivery.isFinal}}disabled{{/if}}>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Status</label>
+                    <select name="status" id="delivery-status" class="form-select" required
+                            onchange="onDeliveryStatusChange(this.value)">
+                        {{#each delivery.statusOptions}}
+                        <option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+                        {{/each}}
+                    </select>
+                    <div class="form-text">
+                        Flow: Dispatched → Out for Delivery → Delivered. Any step before delivery can be marked Delayed.
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Estimated Delivery Date</label>
+                    <input type="date" name="estimated_date" class="form-control"
+                           value="{{delivery.estimated_date}}" required>
+                    <div class="form-text">Update it when the supplier gives a new date.</div>
+                </div>
+
+                <div class="mb-3" id="delay-reason-group">
+                    <label class="form-label fw-semibold">Delay Reason</label>
+                    <textarea name="delay_reason" class="form-control" rows="2"
+                              placeholder="Required when the delivery is delayed">{{delivery.delay_reason}}</textarea>
+                </div>
+
+                <div class="mb-4" id="actual-date-group">
+                    <label class="form-label fw-semibold">Actual Delivery Date</label>
+                    <input type="date" name="actual_date" class="form-control"
+                           value="{{delivery.actual_date}}">
+                    <div class="form-text">Marking the delivery as delivered fulfils the purchase order.</div>
+                </div>
+
+                <hr class="my-4">
+
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check-circle me-2"></i>Save Changes
+                    </button>
+                    <a href="/deliveries/"
+                       hx-get="/deliveries/"
+                       hx-target="#main"
+                       class="btn btn-outline-secondary">Cancel</a>
+                </div>
+
+                </fieldset>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Show the delay reason only for "delayed" and the actual date only for "delivered"
+    window.onDeliveryStatusChange = function (status) {
+        document.getElementById('delay-reason-group').style.display =
+            status === 'delayed' ? '' : 'none';
+        document.getElementById('actual-date-group').style.display =
+            status === 'delivered' ? '' : 'none';
+    };
+    window.onDeliveryStatusChange(document.getElementById('delivery-status').value);
+</script>

@@ -66,6 +66,42 @@ function isValidDate(value) {
     );
 }
 
+// =====================================
+// DELIVERY STATUS FLOW
+// =====================================
+
+const STATUS_LABELS = {
+    dispatched: 'Dispatched',
+    out_for_delivery: 'Out for Delivery',
+    delivered: 'Delivered',
+    delayed: 'Delayed'
+};
+
+const NEXT_STATUSES = {
+    dispatched: ['out_for_delivery', 'delayed', 'delivered'],
+    out_for_delivery: ['delivered', 'delayed'],
+    delayed: ['out_for_delivery', 'delivered'],
+    delivered: []
+};
+
+function canChangeStatus(from, to) {
+    return from === to || (NEXT_STATUSES[from] || []).includes(to);
+}
+
+function statusOptions(current) {
+    return [current, ...(NEXT_STATUSES[current] || [])].map(value => ({
+        value,
+        label: STATUS_LABELS[value] || value,
+        selected: value === current
+    }));
+}
+
+function todayString() {
+    const now = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    return now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+}
+
 function handleDatabaseError(res, err, action) {
     console.error('Delivery ' + action + ' error:', err);
     if (err.code === 'ER_SIGNAL_EXCEPTION') {
@@ -129,6 +165,11 @@ router.get('/', async (req, res) => {
 
     try {
         const deliveries = await query(router.connection, sql, params);
+        deliveries.forEach(d => {
+            d.canEdit = d.status !== 'delivered';
+            // Only a delivery that has just been dispatched may be cancelled
+            d.canDelete = d.status === 'dispatched';
+        });
         return res.render('deliveries/index', {
             layout: false,
             deliveries,
@@ -234,6 +275,168 @@ router.post('/add', async (req, res) => {
     } catch (err) {
         if (transactionStarted) await rollbackTransaction(connection);
         return handleDatabaseError(res, err, 'create');
+    }
+});
+
+// =====================================
+// 4. UPDATE DELIVERY - DISPLAY FORM
+// =====================================
+
+router.get('/edit/:id', async (req, res) => {
+    const deliveryId = String(req.params.id || '').trim();
+
+    try {
+        const rows = await query(router.connection, `
+            SELECT
+                d.delivery_id, d.po_id, d.status, d.delay_reason,
+                DATE_FORMAT(d.estimated_date, '%Y-%m-%d') AS estimated_date,
+                DATE_FORMAT(d.actual_date, '%Y-%m-%d') AS actual_date,
+                s.company_name
+            FROM Delivery d
+            JOIN PurchaseOrder po ON d.po_id = po.po_id
+            JOIN Quotation q ON po.quotation_id = q.quotation_id
+            JOIN Supplier s ON q.supplier_id = s.supplier_id
+            WHERE d.delivery_id = ?
+        `, [deliveryId]);
+
+        if (rows.length === 0) return res.status(404).send('Delivery not found.');
+
+        const delivery = rows[0];
+        delivery.statusOptions = statusOptions(delivery.status);
+        delivery.isFinal = delivery.status === 'delivered';
+        delivery.actual_date = delivery.actual_date || todayString();
+
+        return res.render('deliveries/edit', {
+            layout: false,
+            delivery
+        });
+    } catch (err) {
+        console.error('Error loading Edit Delivery form:', err);
+        return res.status(500).send('Database error');
+    }
+});
+
+// =====================================
+// 5. UPDATE DELIVERY - SAVE
+// delayed needs a reason; delivered needs the actual date and
+// completes the purchase order (fulfilled).
+// =====================================
+
+router.post('/edit/:id', async (req, res) => {
+    const deliveryId = String(req.params.id || '').trim();
+    const status = String(req.body.status || '').trim();
+    const estimated_date = String(req.body.estimated_date || '').trim();
+    const actual_date = String(req.body.actual_date || '').trim();
+    const delay_reason = String(req.body.delay_reason || '').trim();
+
+    if (!STATUS_LABELS[status]) return res.status(400).send('Invalid status.');
+    if (!isValidDate(estimated_date)) {
+        return res.status(400).send('Please enter a valid estimated delivery date.');
+    }
+    if (status === 'delayed' && !delay_reason) {
+        return res.status(400).send('Please give a reason for the delay.');
+    }
+    if (status === 'delivered' && !isValidDate(actual_date)) {
+        return res.status(400).send('Please enter the actual delivery date.');
+    }
+
+    const connection = router.connection;
+    let transactionStarted = false;
+
+    try {
+        await beginTransaction(connection);
+        transactionStarted = true;
+
+        const rows = await query(connection,
+            `SELECT po_id, status FROM Delivery WHERE delivery_id = ? FOR UPDATE`,
+            [deliveryId]
+        );
+        if (rows.length === 0) {
+            await rollbackTransaction(connection);
+            return res.status(404).send('Delivery not found.');
+        }
+
+        const current = rows[0];
+        if (!canChangeStatus(current.status, status)) {
+            await rollbackTransaction(connection);
+            return res.status(400).send(
+                'Delivery status cannot change from "' + current.status + '" to "' + status + '".'
+            );
+        }
+
+        await query(connection, `
+            UPDATE Delivery
+            SET status = ?, estimated_date = ?, actual_date = ?, delay_reason = ?
+            WHERE delivery_id = ?
+        `, [
+            status,
+            estimated_date,
+            status === 'delivered' ? actual_date : null,
+            // Keep the reason of the latest delay as a record, even after delivery
+            delay_reason || null,
+            deliveryId
+        ]);
+
+        // Materials arrived: the purchase order is fulfilled
+        if (status === 'delivered') {
+            await query(connection, `
+                UPDATE PurchaseOrder SET status = 'fulfilled'
+                WHERE po_id = ? AND status = 'in_progress'
+            `, [current.po_id]);
+        }
+
+        await commitTransaction(connection);
+        transactionStarted = false;
+        return sendSuccess(req, res, '/deliveries/');
+    } catch (err) {
+        if (transactionStarted) await rollbackTransaction(connection);
+        return handleDatabaseError(res, err, 'update');
+    }
+});
+
+// =====================================
+// 6. DELETE DELIVERY
+// Only a delivery still in "dispatched" may be cancelled;
+// the purchase order goes back to accepted.
+// =====================================
+
+router.delete('/delete/:id', async (req, res) => {
+    const deliveryId = String(req.params.id || '').trim();
+    const connection = router.connection;
+    let transactionStarted = false;
+
+    try {
+        await beginTransaction(connection);
+        transactionStarted = true;
+
+        const rows = await query(connection,
+            `SELECT po_id, status FROM Delivery WHERE delivery_id = ? FOR UPDATE`,
+            [deliveryId]
+        );
+        if (rows.length === 0) {
+            await rollbackTransaction(connection);
+            return res.status(404).send('Delivery not found.');
+        }
+        if (rows[0].status !== 'dispatched') {
+            await rollbackTransaction(connection);
+            return res.status(409).send(
+                'Only a delivery that is still "dispatched" can be deleted. This one is "' +
+                rows[0].status + '".'
+            );
+        }
+
+        await query(connection, `DELETE FROM Delivery WHERE delivery_id = ?`, [deliveryId]);
+        await query(connection, `
+            UPDATE PurchaseOrder SET status = 'accepted'
+            WHERE po_id = ? AND status = 'in_progress'
+        `, [rows[0].po_id]);
+
+        await commitTransaction(connection);
+        transactionStarted = false;
+        return sendSuccess(req, res, '/deliveries/');
+    } catch (err) {
+        if (transactionStarted) await rollbackTransaction(connection);
+        return handleDatabaseError(res, err, 'delete');
     }
 });
 

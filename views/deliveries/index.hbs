@@ -81,7 +81,35 @@
                                 {{/if}}
                             </td>
                             <td>{{updated_at}}</td>
-                            <td></td>
+                            <td>
+                                <div class="d-flex gap-2">
+                                    {{#if canEdit}}
+                                    <a href="/deliveries/edit/{{delivery_id}}"
+                                       hx-get="/deliveries/edit/{{delivery_id}}"
+                                       hx-target="#main"
+                                       class="btn btn-sm btn-outline-primary">
+                                        <i class="bi bi-pencil-square me-1"></i>Update
+                                    </a>
+                                    {{else}}
+                                    <a href="/deliveries/edit/{{delivery_id}}"
+                                       hx-get="/deliveries/edit/{{delivery_id}}"
+                                       hx-target="#main"
+                                       class="btn btn-sm btn-outline-secondary">
+                                        <i class="bi bi-eye me-1"></i>View
+                                    </a>
+                                    {{/if}}
+                                    {{#if canDelete}}
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-danger"
+                                            hx-delete="/deliveries/delete/{{delivery_id}}"
+                                            hx-target="#main"
+                                            hx-swap="innerHTML"
+                                            hx-confirm="Cancel delivery {{delivery_id}}? PO {{po_id}} will go back to accepted.">
+                                        <i class="bi bi-trash me-1"></i>Delete
+                                    </button>
+                                    {{/if}}
+                                </div>
+                            </td>
                         </tr>
                         {{else}}
                         <tr>
