@@ -127,7 +127,10 @@ router.get('/', async (req, res) => {
             q.status,
             DATE_FORMAT(q.created_at, '%Y-%m-%d %H:%i') AS created_at,
             (SELECT po.po_id FROM PurchaseOrder po
-             WHERE po.quotation_id = q.quotation_id) AS po_id
+             WHERE po.quotation_id = q.quotation_id) AS po_id,
+            (SELECT COALESCE(SUM(qi.unit_price * qi.quantity), 0)
+             FROM Quotation_Item qi
+             WHERE qi.quotation_id = q.quotation_id) AS total_amount
         FROM Quotation q
         LEFT JOIN Supplier s ON q.supplier_id = s.supplier_id
     `;
@@ -146,6 +149,7 @@ router.get('/', async (req, res) => {
 
     try {
         const quotations = await query(router.connection, sql, params);
+        quotations.forEach(q => { q.total_amount = formatMoney(q.total_amount); });
         return res.render('quotations/index', {
             layout: false,
             quotations,
@@ -595,9 +599,6 @@ router.get('/compare/:rfqId', async (req, res) => {
             q.isComplete = s.covered === rfqItems.length;
             q.latestDelivery = s.latestDelivery;
             q.isBest = bestTotal !== null && q.isComplete && s.total === bestTotal;
-            q.statusPending  = q.status === 'pending';
-            q.statusAccepted = q.status === 'accepted';
-            q.statusRejected = q.status === 'rejected';
         });
 
         // Once any quotation of this RFQ has a PO, the decision is final

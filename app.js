@@ -9,10 +9,23 @@ const app = express();
 // 1. HANDLEBARS CONFIGURATION
 // =====================================
 
+// Bootstrap badge colour for quotation / purchase order statuses
+const STATUS_BADGES = {
+    pending: 'bg-warning text-dark',
+    accepted: 'bg-success',
+    rejected: 'bg-danger',
+    draft: 'bg-secondary',
+    in_progress: 'bg-info text-dark',
+    fulfilled: 'bg-primary'
+};
+
 app.engine('hbs', engine({
     extname: '.hbs',
     defaultLayout: false,
-    partialsDir: 'views'
+    partialsDir: 'views',
+    helpers: {
+        statusBadge: status => STATUS_BADGES[status] || 'bg-secondary'
+    }
 }));
 
 app.set('view engine', 'hbs');

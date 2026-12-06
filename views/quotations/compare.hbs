@@ -46,9 +46,7 @@
                                 {{#if isBest}}<i class="bi bi-trophy-fill text-warning"></i>{{/if}}
                                 {{company_name}}
                                 <div class="small text-muted fw-normal">{{quotation_id}}</div>
-                                {{#if statusPending}}<span class="badge bg-warning text-dark">pending</span>{{/if}}
-                                {{#if statusAccepted}}<span class="badge bg-success">accepted</span>{{/if}}
-                                {{#if statusRejected}}<span class="badge bg-danger">rejected</span>{{/if}}
+                                <span class="badge {{statusBadge status}}">{{status}}</span>
                                 {{#if po_id}}<span class="badge bg-light text-dark border">PO: {{po_id}}</span>{{/if}}
                                 {{#if canAccept}}
                                 <div class="mt-2">

@@ -46,6 +46,7 @@
                             <th>RFQ ID</th>
                             <th>Supplier</th>
                             <th>Delivery Terms</th>
+                            <th class="text-end">Total Amount</th>
                             <th>Status</th>
                             <th>Created At</th>
                             <th>Actions</th>
@@ -71,8 +72,9 @@
                                 <div class="small text-muted">{{supplier_id}}</div>
                             </td>
                             <td>{{delivery_terms}}</td>
+                            <td class="text-end fw-semibold">{{total_amount}}</td>
                             <td>
-                                <span class="badge bg-secondary">{{status}}</span>
+                                <span class="badge {{statusBadge status}}">{{status}}</span>
                             </td>
                             <td>{{created_at}}</td>
                             <td>
@@ -108,7 +110,7 @@
                         </tr>
                         {{else}}
                         <tr>
-                            <td colspan="7" class="text-center text-muted py-4">
+                            <td colspan="8" class="text-center text-muted py-4">
                                 No quotations found.
                             </td>
                         </tr>

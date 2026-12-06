@@ -87,7 +87,10 @@ router.get('/', async (req, res) => {
             q.supplier_id,
             s.company_name AS supplier_name,
             po.status,
-            DATE_FORMAT(po.created_at, '%Y-%m-%d %H:%i') AS created_at
+            DATE_FORMAT(po.created_at, '%Y-%m-%d %H:%i') AS created_at,
+            (SELECT COALESCE(SUM(poi.agreed_unit_price * poi.quantity), 0)
+             FROM PO_Item poi
+             WHERE poi.po_id = po.po_id) AS total_amount
         FROM PurchaseOrder po
         LEFT JOIN ` + '`User`' + ` u ON po.created_by = u.user_id
         LEFT JOIN Quotation q ON po.quotation_id = q.quotation_id
@@ -108,6 +111,7 @@ router.get('/', async (req, res) => {
 
     try {
         const purchase_orders = await query(router.connection, sql, params);
+        purchase_orders.forEach(po => { po.total_amount = formatMoney(po.total_amount); });
         return res.render('purchase_orders/index', {
             layout: false,
             purchase_orders,
