@@ -66,6 +66,39 @@
                 </div>
 
             </div>
+
+            <!-- DELIVERY ALERTS -->
+            <div class="card border-0 shadow-sm rounded-4 mb-4">
+                <div class="card-body p-4">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h5 class="fw-bold mb-0">
+                            <i class="bi bi-truck me-2"></i>Delivery Alerts
+                        </h5>
+                        <a href="/deliveries/" class="small text-decoration-none">
+                            {{stats.open_deliveries}} deliveries on the way →
+                        </a>
+                    </div>
+                    {{#each stats.deliveryAlerts}}
+                    <div class="alert {{#if is_delayed}}alert-danger{{else}}alert-warning{{/if}} d-flex justify-content-between align-items-center py-2 mb-2">
+                        <div>
+                            <i class="bi {{#if is_delayed}}bi-exclamation-triangle-fill{{else}}bi-alarm-fill{{/if}} me-2"></i>
+                            <strong>{{po_id}}</strong> from {{company_name}}
+                            {{#if is_delayed}}
+                            is delayed{{#if delay_reason}}: {{delay_reason}}{{/if}}
+                            {{else}}
+                            was expected on {{estimated_date}} and has not arrived
+                            {{/if}}
+                        </div>
+                        <a href="/deliveries/edit/{{delivery_id}}" class="btn btn-sm btn-light">Update</a>
+                    </div>
+                    {{else}}
+                    <p class="text-muted mb-0">
+                        <i class="bi bi-check-circle text-success me-1"></i>
+                        No delayed or overdue deliveries.
+                    </p>
+                    {{/each}}
+                </div>
+            </div>
             {{/if}}
 
             <div class="row g-4">
@@ -150,6 +183,19 @@
                             </div>
                             <h5>Purchase Orders</h5>
                             <p>Track procurement and purchase orders.</p>
+                        </a>
+                    </div>
+                </div>
+
+                <div class="col-md-6 col-xl-4">
+                    <div class="dashboard-card">
+                        <a href="/deliveries/">
+                            <div class="dashboard-icon"
+                                 style="background:#e0f2fe;color:#0369a1;">
+                                <i class="bi bi-truck"></i>
+                            </div>
+                            <h5>Deliveries</h5>
+                            <p>Track deliveries, delays, and arrival dates.</p>
                         </a>
                     </div>
                 </div>

@@ -88,7 +88,9 @@ function loadDashboardStats(callback) {
             (SELECT COALESCE(SUM(poi.agreed_unit_price * poi.quantity), 0)
              FROM PO_Item poi
              JOIN PurchaseOrder po ON poi.po_id = po.po_id
-             WHERE po.status <> 'rejected') AS po_value
+             WHERE po.status <> 'rejected') AS po_value,
+            (SELECT COUNT(*) FROM Delivery
+             WHERE status <> 'delivered') AS open_deliveries
     `;
 
     connection.query(sql, (err, rows) => {
@@ -103,7 +105,29 @@ function loadDashboardStats(callback) {
             minimumFractionDigits: 2,
             maximumFractionDigits: 4
         });
-        callback(stats);
+
+        // Delivery alerts (MVP: shown on the dashboard, no notification table):
+        // delayed deliveries and deliveries past their estimated date
+        const alertSql = `
+            SELECT d.delivery_id, d.po_id, d.status, d.delay_reason,
+                   DATE_FORMAT(d.estimated_date, '%Y-%m-%d') AS estimated_date,
+                   s.company_name,
+                   d.status = 'delayed' AS is_delayed
+            FROM Delivery d
+            JOIN PurchaseOrder po ON d.po_id = po.po_id
+            JOIN Quotation q ON po.quotation_id = q.quotation_id
+            JOIN Supplier s ON q.supplier_id = s.supplier_id
+            WHERE d.status = 'delayed'
+               OR (d.status <> 'delivered' AND d.estimated_date < CURDATE())
+            ORDER BY d.estimated_date ASC
+            LIMIT 5
+        `;
+
+        connection.query(alertSql, (alertErr, alerts) => {
+            if (alertErr) console.error('Error loading delivery alerts:', alertErr);
+            stats.deliveryAlerts = alertErr ? [] : alerts;
+            callback(stats);
+        });
     });
 }
 
