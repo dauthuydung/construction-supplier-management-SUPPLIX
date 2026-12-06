@@ -172,6 +172,15 @@ app.use('/purchase_orders', purchaseOrders);
 const supplierMaterials = require('./routes/supplier_materials');
 supplierMaterials.connection = connection;
 app.use('/supplier_materials', supplierMaterials);
+
+// =====================================
+// 12. RFQ SUPPLIER INVITATION ROUTES
+// =====================================
+
+const rfqInvitations = require('./routes/rfq_invitations');
+rfqInvitations.connection = connection;
+app.use('/rfq_invitations', rfqInvitations);
+
 app.listen(PORT, () => {
     console.log(`SUPPLIX web server listening on port ${PORT}!`);
 });

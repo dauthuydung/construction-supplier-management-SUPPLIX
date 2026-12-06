@@ -1,0 +1,23 @@
+{{#if hint}}
+<p class="text-muted small mb-0">{{hint}}</p>
+{{/if}}
+
+{{#if suppliers.length}}
+<ul class="list-group">
+    {{#each suppliers}}
+    <li class="list-group-item d-flex justify-content-between align-items-center">
+        <div>
+            <div class="fw-semibold">{{company_name}}</div>
+            <div class="small text-muted">{{supplier_id}} · {{location}}</div>
+        </div>
+        <button type="button"
+                class="btn btn-sm btn-primary"
+                hx-post="/rfq_invitations/{{../rfqId}}/invite"
+                hx-vals='{"supplier_id": "{{supplier_id}}"}'
+                hx-target="#main">
+            <i class="bi bi-envelope-plus me-1"></i>Invite
+        </button>
+    </li>
+    {{/each}}
+</ul>
+{{/if}}

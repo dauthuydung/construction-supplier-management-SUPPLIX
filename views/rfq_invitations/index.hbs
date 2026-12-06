@@ -1,0 +1,193 @@
+<div class="container-fluid py-3">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold">Invite Suppliers</h2>
+            <p class="text-muted mb-0">
+                RFQ <strong>{{rfq.rfq_id}}</strong>
+                · Project {{rfq.project_id}}
+                · Deadline {{rfq.deadline}}
+                · <span class="badge {{#if rfq.isClosed}}bg-secondary{{else}}bg-success{{/if}}">{{rfq.status}}</span>
+            </p>
+        </div>
+        <a href="/rfqs/"
+           hx-get="/rfqs/"
+           hx-target="#main"
+           class="btn btn-outline-secondary">
+            Back to RFQ List
+        </a>
+    </div>
+
+    {{#if message}}
+    <div class="alert alert-{{message.type}} alert-dismissible fade show">
+        {{message.text}}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    {{/if}}
+
+    {{#if rfq.isClosed}}
+    <div class="alert alert-secondary">
+        <i class="bi bi-lock-fill me-2"></i>
+        This RFQ is closed. New suppliers cannot be invited.
+    </div>
+    {{/if}}
+
+    <div class="row g-4">
+
+        <!-- RFQ ITEMS -->
+        <div class="col-lg-4">
+            <div class="card border-0 shadow-sm rounded-4 h-100">
+                <div class="card-body p-4">
+                    <h5 class="fw-bold mb-3">Requested Materials ({{totalItems}})</h5>
+                    <ul class="list-group list-group-flush">
+                        {{#each items}}
+                        <li class="list-group-item px-0">
+                            <div class="fw-semibold">{{material_name}}</div>
+                            <div class="small text-muted">
+                                {{material_id}} · Qty {{quantity}} {{unit}}
+                            </div>
+                        </li>
+                        {{else}}
+                        <li class="list-group-item px-0 text-muted">
+                            This RFQ has no items yet.
+                        </li>
+                        {{/each}}
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- INVITED SUPPLIERS -->
+        <div class="col-lg-8">
+            <div class="card border-0 shadow-sm rounded-4 h-100">
+                <div class="card-body p-4">
+                    <h5 class="fw-bold mb-3">Invited Suppliers ({{invited.length}})</h5>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Supplier</th>
+                                    <th>Invited At</th>
+                                    <th>Status</th>
+                                    <th>Quotation</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {{#each invited}}
+                                <tr>
+                                    <td>
+                                        {{company_name}}
+                                        <div class="small text-muted">{{supplier_id}}</div>
+                                    </td>
+                                    <td>{{invited_at}}</td>
+                                    <td>
+                                        {{#if statusInvited}}<span class="badge bg-warning text-dark">invited</span>{{/if}}
+                                        {{#if statusResponded}}<span class="badge bg-success">responded</span>{{/if}}
+                                        {{#if statusDeclined}}<span class="badge bg-danger">declined</span>{{/if}}
+                                    </td>
+                                    <td>{{#if quotation_id}}{{quotation_id}}{{else}}<span class="text-muted">—</span>{{/if}}</td>
+                                    <td class="text-end">
+                                        {{#if canRemove}}
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-danger"
+                                                hx-delete="/rfq_invitations/{{../rfq.rfq_id}}/{{supplier_id}}"
+                                                hx-target="#main"
+                                                hx-confirm="Remove the invitation for {{company_name}}?">
+                                            <i class="bi bi-x-circle me-1"></i>Remove
+                                        </button>
+                                        {{/if}}
+                                    </td>
+                                </tr>
+                                {{else}}
+                                <tr>
+                                    <td colspan="5" class="text-center text-muted py-4">
+                                        No suppliers invited yet.
+                                    </td>
+                                </tr>
+                                {{/each}}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {{#unless rfq.isClosed}}
+        <!-- RECOMMENDED SUPPLIERS -->
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm rounded-4 h-100">
+                <div class="card-body p-4">
+                    <h5 class="fw-bold mb-1">Recommended Suppliers</h5>
+                    <p class="small text-muted">
+                        Suppliers whose material catalogue includes items of this RFQ.
+                    </p>
+                    <div class="table-responsive">
+                        <table class="table align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Supplier</th>
+                                    <th>Matched</th>
+                                    <th>Lowest Price</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {{#each recommended}}
+                                <tr>
+                                    <td>
+                                        {{company_name}}
+                                        <div class="small text-muted">{{supplier_id}} · {{location}}</div>
+                                    </td>
+                                    <td>{{matched_materials}} / {{../totalItems}}</td>
+                                    <td>{{lowest_price}}</td>
+                                    <td class="text-end">
+                                        <button type="button"
+                                                class="btn btn-sm btn-primary"
+                                                hx-post="/rfq_invitations/{{../rfq.rfq_id}}/invite"
+                                                hx-vals='{"supplier_id": "{{supplier_id}}"}'
+                                                hx-target="#main">
+                                            <i class="bi bi-envelope-plus me-1"></i>Invite
+                                        </button>
+                                    </td>
+                                </tr>
+                                {{else}}
+                                <tr>
+                                    <td colspan="4" class="text-center text-muted py-4">
+                                        No matching suppliers in Supplier Materials.
+                                        Use the search on the right.
+                                    </td>
+                                </tr>
+                                {{/each}}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SEARCH ANY SUPPLIER -->
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm rounded-4 h-100">
+                <div class="card-body p-4">
+                    <h5 class="fw-bold mb-1">Search Suppliers</h5>
+                    <p class="small text-muted">Find any supplier by name or ID.</p>
+                    <input type="search"
+                           name="search"
+                           class="form-control mb-3"
+                           placeholder="Type a company name or supplier ID..."
+                           hx-get="/rfq_invitations/{{rfq.rfq_id}}/search"
+                           hx-trigger="input changed delay:400ms, search"
+                           hx-target="#supplier-search-results">
+                    <div id="supplier-search-results">
+                        <p class="text-muted small mb-0">
+                            Type at least 2 characters to search suppliers.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {{/unless}}
+
+    </div>
+</div>
