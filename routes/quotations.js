@@ -71,6 +71,16 @@ function toArray(value) {
 function handleDatabaseError(res, err, action) {
     console.error('Quotation ' + action + ' error:', err);
     if (err.code === 'ER_DUP_ENTRY') {
+        const message = String(err.sqlMessage || err.message || '');
+        if (message.includes('uq_one_accepted_quotation')) {
+            return res.status(409).send('This RFQ already has an accepted Quotation. Only one Quotation per RFQ can be accepted.');
+        }
+        if (message.includes('uq_quotation_rfq_supplier')) {
+            return res.status(409).send('This supplier has already submitted a Quotation for this RFQ.');
+        }
+        if (message.includes('uq_qi_quotation_item')) {
+            return res.status(409).send('The same RFQ item cannot be quoted twice in one Quotation.');
+        }
         return res.status(409).send('Quotation ID already exists.');
     }
     if (err.code === 'ER_NO_REFERENCED_ROW_2' || err.code === 'ER_NO_REFERENCED_ROW') {
