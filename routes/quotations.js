@@ -474,4 +474,144 @@ router.delete('/delete/:id', async (req, res) => {
     }
 });
 
+// =====================================
+// 7. COMPARE QUOTATIONS OF ONE RFQ
+// Contractor compares supplier prices side by side
+// to decide which quotation to accept.
+// =====================================
+
+function formatMoney(value) {
+    return Number(value).toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 4 // matches DECIMAL(18,4) in the schema
+    });
+}
+
+router.get('/compare/:rfqId', async (req, res) => {
+    const rfqId = String(req.params.rfqId || '').trim();
+    const connection = router.connection;
+
+    try {
+        const rfqRows = await query(connection, `
+            SELECT rfq_id, project_id, status,
+                   DATE_FORMAT(deadline, '%Y-%m-%d') AS deadline
+            FROM RFQ WHERE rfq_id = ?
+        `, [rfqId]);
+
+        if (rfqRows.length === 0) return res.status(404).send('RFQ not found.');
+
+        const rfqItems = await query(connection, `
+            SELECT ri.rfq_item_id, ri.quantity,
+                   DATE_FORMAT(ri.required_date, '%Y-%m-%d') AS required_date,
+                   m.name AS material_name, m.unit
+            FROM RFQ_Item ri
+            JOIN Material m ON ri.material_id = m.material_id
+            WHERE ri.rfq_id = ?
+            ORDER BY m.name ASC
+        `, [rfqId]);
+
+        const quotations = await query(connection, `
+            SELECT q.quotation_id, q.supplier_id, s.company_name,
+                   q.delivery_terms, q.status,
+                   (SELECT po.po_id FROM PurchaseOrder po
+                    WHERE po.quotation_id = q.quotation_id) AS po_id
+            FROM Quotation q
+            JOIN Supplier s ON q.supplier_id = s.supplier_id
+            WHERE q.rfq_id = ?
+            ORDER BY q.created_at ASC
+        `, [rfqId]);
+
+        const quotationItems = await query(connection, `
+            SELECT qi.quotation_id, qi.rfq_item_id, qi.unit_price, qi.quantity,
+                   DATE_FORMAT(qi.delivery_date, '%Y-%m-%d') AS delivery_date
+            FROM Quotation_Item qi
+            JOIN Quotation q ON qi.quotation_id = q.quotation_id
+            WHERE q.rfq_id = ?
+        `, [rfqId]);
+
+        // Lookup: priceMap[rfq_item_id][quotation_id] = quotation item
+        const priceMap = {};
+        quotationItems.forEach(qi => {
+            priceMap[qi.rfq_item_id] = priceMap[qi.rfq_item_id] || {};
+            priceMap[qi.rfq_item_id][qi.quotation_id] = qi;
+        });
+
+        // Totals per quotation
+        const summary = {};
+        quotations.forEach(q => {
+            summary[q.quotation_id] = { total: 0, covered: 0, latestDelivery: null };
+        });
+
+        // One row per RFQ item, one cell per quotation (same column order)
+        const rows = rfqItems.map(item => {
+            const offers = priceMap[item.rfq_item_id] || {};
+            const prices = Object.values(offers).map(o => Number(o.unit_price));
+            const lowest = prices.length > 0 ? Math.min(...prices) : null;
+
+            const cells = quotations.map(q => {
+                const offer = offers[q.quotation_id];
+                if (!offer) return { missing: true };
+
+                const unitPrice = Number(offer.unit_price);
+                const lineTotal = unitPrice * Number(offer.quantity);
+                const s = summary[q.quotation_id];
+                s.total += lineTotal;
+                s.covered += 1;
+                if (!s.latestDelivery || offer.delivery_date > s.latestDelivery) {
+                    s.latestDelivery = offer.delivery_date;
+                }
+
+                return {
+                    unitPrice: formatMoney(unitPrice),
+                    quantity: Number(offer.quantity),
+                    lineTotal: formatMoney(lineTotal),
+                    deliveryDate: offer.delivery_date,
+                    isLowest: prices.length > 1 && unitPrice === lowest,
+                    isLate: item.required_date && offer.delivery_date > item.required_date
+                };
+            });
+
+            return {
+                material_name: item.material_name,
+                unit: item.unit,
+                quantity: Number(item.quantity),
+                required_date: item.required_date,
+                cells
+            };
+        });
+
+        // Best value = lowest total among quotations that quote every item
+        const complete = quotations.filter(q =>
+            rfqItems.length > 0 && summary[q.quotation_id].covered === rfqItems.length
+        );
+        const bestTotal = complete.length > 1
+            ? Math.min(...complete.map(q => summary[q.quotation_id].total))
+            : null;
+
+        quotations.forEach(q => {
+            const s = summary[q.quotation_id];
+            q.total = formatMoney(s.total);
+            q.covered = s.covered;
+            q.isComplete = s.covered === rfqItems.length;
+            q.latestDelivery = s.latestDelivery;
+            q.isBest = bestTotal !== null && q.isComplete && s.total === bestTotal;
+            q.statusPending  = q.status === 'pending';
+            q.statusAccepted = q.status === 'accepted';
+            q.statusRejected = q.status === 'rejected';
+        });
+
+        return res.render('quotations/compare', {
+            layout: false,
+            rfq: rfqRows[0],
+            quotations,
+            rows,
+            totalItems: rfqItems.length,
+            hasQuotations: quotations.length > 0
+        });
+    } catch (err) {
+        console.error('Error loading quotation comparison:', err);
+        return res.status(500).send('Database error');
+    }
+});
+
 module.exports = router;
