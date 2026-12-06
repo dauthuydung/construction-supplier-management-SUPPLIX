@@ -1,0 +1,99 @@
+<div class="container-fluid py-3">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold">Delivery Tracking</h2>
+            <p class="text-muted">Track deliveries of accepted purchase orders.</p>
+        </div>
+
+        <a href="/deliveries/add"
+           hx-get="/deliveries/add"
+           hx-target="#main"
+           class="btn btn-primary">
+            <i class="bi bi-truck me-2"></i>
+            Create Delivery
+        </a>
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-4">
+        <div class="card-body p-4">
+
+            <h5 class="fw-bold mb-4">Delivery List</h5>
+
+            <form hx-get="/deliveries/"
+                  hx-target="#main"
+                  hx-swap="innerHTML"
+                  class="row g-3 mb-4">
+                <div class="col-md-9">
+                    <input type="text"
+                           name="search"
+                           class="form-control"
+                           placeholder="Search by Delivery ID, PO ID, or Supplier..."
+                           value="{{search}}">
+                </div>
+                <div class="col-md-3">
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="bi bi-search me-2"></i>Search
+                    </button>
+                </div>
+            </form>
+
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Delivery ID</th>
+                            <th>PO ID</th>
+                            <th>Supplier</th>
+                            <th>Estimated</th>
+                            <th>Delivered</th>
+                            <th>Status</th>
+                            <th>Updated</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {{#each deliveries}}
+                        <tr class="{{#if is_overdue}}table-danger{{/if}}">
+                            <td class="fw-semibold">{{delivery_id}}</td>
+                            <td>
+                                <a href="/purchase_orders/view/{{po_id}}"
+                                   hx-get="/purchase_orders/view/{{po_id}}"
+                                   hx-target="#main">{{po_id}}</a>
+                            </td>
+                            <td>
+                                {{supplier_name}}
+                                <div class="small text-muted">{{supplier_id}} · Project {{project_id}}</div>
+                            </td>
+                            <td>
+                                {{estimated_date}}
+                                {{#if is_overdue}}
+                                <div class="small text-danger fw-semibold">
+                                    <i class="bi bi-alarm-fill"></i> overdue
+                                </div>
+                                {{/if}}
+                            </td>
+                            <td>{{#if actual_date}}{{actual_date}}{{else}}<span class="text-muted">—</span>{{/if}}</td>
+                            <td>
+                                <span class="badge {{statusBadge status}}">{{status}}</span>
+                                {{#if delay_reason}}
+                                <div class="small text-danger">{{delay_reason}}</div>
+                                {{/if}}
+                            </td>
+                            <td>{{updated_at}}</td>
+                            <td></td>
+                        </tr>
+                        {{else}}
+                        <tr>
+                            <td colspan="8" class="text-center text-muted py-4">
+                                No deliveries found.
+                            </td>
+                        </tr>
+                        {{/each}}
+                    </tbody>
+                </table>
+            </div>
+
+        </div>
+    </div>
+</div>

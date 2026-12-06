@@ -16,7 +16,12 @@ const STATUS_BADGES = {
     rejected: 'bg-danger',
     draft: 'bg-secondary',
     in_progress: 'bg-info text-dark',
-    fulfilled: 'bg-primary'
+    fulfilled: 'bg-primary',
+    // Delivery statuses
+    dispatched: 'bg-info text-dark',
+    out_for_delivery: 'bg-primary',
+    delivered: 'bg-success',
+    delayed: 'bg-danger'
 };
 
 app.engine('hbs', engine({
@@ -235,6 +240,14 @@ app.use('/supplier_materials', supplierMaterials);
 const rfqInvitations = require('./routes/rfq_invitations');
 rfqInvitations.connection = connection;
 app.use('/rfq_invitations', htmxErrorAlerts, rfqInvitations);
+
+// =====================================
+// 13. DELIVERY TRACKING ROUTES
+// =====================================
+
+const deliveries = require('./routes/deliveries');
+deliveries.connection = connection;
+app.use('/deliveries', htmxErrorAlerts, deliveries);
 
 app.listen(PORT, () => {
     console.log(`SUPPLIX web server listening on port ${PORT}!`);
