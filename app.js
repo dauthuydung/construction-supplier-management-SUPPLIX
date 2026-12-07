@@ -9,10 +9,28 @@ const app = express();
 // 1. HANDLEBARS CONFIGURATION
 // =====================================
 
+// Bootstrap badge colour for quotation / purchase order statuses
+const STATUS_BADGES = {
+    pending: 'bg-warning text-dark',
+    accepted: 'bg-success',
+    rejected: 'bg-danger',
+    draft: 'bg-secondary',
+    in_progress: 'bg-info text-dark',
+    fulfilled: 'bg-primary',
+    // Delivery statuses
+    dispatched: 'bg-info text-dark',
+    out_for_delivery: 'bg-primary',
+    delivered: 'bg-success',
+    delayed: 'bg-danger'
+};
+
 app.engine('hbs', engine({
     extname: '.hbs',
     defaultLayout: false,
-    partialsDir: 'views'
+    partialsDir: 'views',
+    helpers: {
+        statusBadge: status => STATUS_BADGES[status] || 'bg-secondary'
+    }
 }));
 
 app.set('view engine', 'hbs');
@@ -57,43 +75,79 @@ connection.connect((err) => {
 // 4. HOME PAGE - SUPPLIX DASHBOARD
 // =====================================
 
+// Procurement numbers shown on the dashboard
+function loadDashboardStats(callback) {
+    const sql = `
+        SELECT
+            (SELECT COUNT(*) FROM Supplier) AS suppliers,
+            (SELECT COUNT(*) FROM Material) AS materials,
+            (SELECT COUNT(*) FROM RFQ WHERE status = 'open') AS open_rfqs,
+            (SELECT COUNT(*) FROM Quotation WHERE status = 'pending') AS pending_quotations,
+            (SELECT COUNT(*) FROM PurchaseOrder
+             WHERE status IN ('pending', 'accepted', 'in_progress')) AS active_pos,
+            (SELECT COALESCE(SUM(poi.agreed_unit_price * poi.quantity), 0)
+             FROM PO_Item poi
+             JOIN PurchaseOrder po ON poi.po_id = po.po_id
+             WHERE po.status <> 'rejected') AS po_value,
+            (SELECT COUNT(*) FROM Delivery
+             WHERE status <> 'delivered') AS open_deliveries
+    `;
+
+    connection.query(sql, (err, rows) => {
+        if (err) {
+            // The dashboard still works without the numbers
+            console.error('Error loading dashboard stats:', err);
+            return callback(null);
+        }
+
+        const stats = rows[0];
+        // A dashboard summary only needs cents
+        stats.po_value = Number(stats.po_value).toLocaleString('en-US', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+        stats.open_deliveries_label = stats.open_deliveries === 1
+            ? '1 delivery'
+            : stats.open_deliveries + ' deliveries';
+
+        // Delivery alerts (MVP: shown on the dashboard, no notification table):
+        // delayed deliveries and deliveries past their estimated date
+        const alertSql = `
+            SELECT d.delivery_id, d.po_id, d.status, d.delay_reason,
+                   DATE_FORMAT(d.estimated_date, '%Y-%m-%d') AS estimated_date,
+                   s.company_name,
+                   d.status = 'delayed' AS is_delayed
+            FROM Delivery d
+            JOIN PurchaseOrder po ON d.po_id = po.po_id
+            JOIN Quotation q ON po.quotation_id = q.quotation_id
+            JOIN Supplier s ON q.supplier_id = s.supplier_id
+            WHERE d.status = 'delayed'
+               OR (d.status <> 'delivered' AND d.estimated_date < CURDATE())
+            ORDER BY d.estimated_date ASC
+            LIMIT 5
+        `;
+
+        connection.query(alertSql, (alertErr, alerts) => {
+            if (alertErr) console.error('Error loading delivery alerts:', alertErr);
+            stats.deliveryAlerts = alertErr ? [] : alerts;
+            callback(stats);
+        });
+    });
+}
+
 app.get('/', (req, res) => {
+    loadDashboardStats(stats => {
 
-    // HTMX request: load home content
-    if (req.get('HX-Request')) {
+        // HTMX request (sidebar "Dashboard" link): only the main content
+        if (req.get('HX-Request')) {
+            return res.render('dashboard', { stats });
+        }
 
-        return res.send(`
-            <div class="text-center py-5">
-
-                <i class="bi bi-building"
-                   style="font-size:80px;color:#2563eb;">
-                </i>
-
-                <h3 class="mt-3 fw-bold">
-                    Welcome to SUPPLIX
-                </h3>
-
-                <p class="text-muted">
-                    Construction Supplier Management System
-                </p>
-
-                <a href="/suppliers/"
-                   class="btn btn-primary mt-3">
-                    Manage Suppliers
-                </a>
-
-                <a href="/materials/"
-                   class="btn btn-outline-primary mt-3 ms-2">
-                    Manage Materials
-                </a>
-
-            </div>
-        `);
-    }
-
-    // Normal browser request
-    res.render('index', {
-        title: 'SUPPLIX - Construction Supplier Management System'
+        // Normal browser request: full layout with the dashboard
+        res.render('index', {
+            title: 'SUPPLIX - Construction Supplier Management System',
+            stats
+        });
     });
 });
 
@@ -151,12 +205,46 @@ app.use('/rfqs', rfqs);
 const PORT = 80;
 
 // =====================================
+// HTMX ERROR ALERTS
+// htmx 4 swaps error responses into the target, which replaced the whole
+// form with a line of text. For HTMX requests, show the error message as
+// a Bootstrap alert in #toast instead and keep the current page.
+// =====================================
+
+function escapeHtml(text) {
+    return String(text)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+function htmxErrorAlerts(req, res, next) {
+    if (!req.get('HX-Request')) return next();
+
+    const originalSend = res.send.bind(res);
+    res.send = function (body) {
+        if (res.statusCode >= 400 && typeof body === 'string') {
+            res.set('HX-Retarget', '#toast');
+            res.set('HX-Reswap', 'innerHTML');
+            body = `
+                <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                    <i class="bi bi-exclamation-octagon-fill me-2"></i>${escapeHtml(body)}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>`;
+        }
+        return originalSend(body);
+    };
+    next();
+}
+
+// =====================================
 // 9. QUOTATION MANAGEMENT ROUTES
 // =====================================
 
 const quotations = require('./routes/quotations');
 quotations.connection = connection;
-app.use('/quotations', quotations);
+app.use('/quotations', htmxErrorAlerts, quotations);
 
 // =====================================
 // 10. PURCHASE ORDER MANAGEMENT ROUTES
@@ -164,7 +252,7 @@ app.use('/quotations', quotations);
 
 const purchaseOrders = require('./routes/purchase_orders');
 purchaseOrders.connection = connection;
-app.use('/purchase_orders', purchaseOrders);
+app.use('/purchase_orders', htmxErrorAlerts, purchaseOrders);
 // =====================================
 // 11. SUPPLIER MATERIAL MANAGEMENT ROUTES
 // =====================================
@@ -172,6 +260,23 @@ app.use('/purchase_orders', purchaseOrders);
 const supplierMaterials = require('./routes/supplier_materials');
 supplierMaterials.connection = connection;
 app.use('/supplier_materials', supplierMaterials);
+
+// =====================================
+// 12. RFQ SUPPLIER INVITATION ROUTES
+// =====================================
+
+const rfqInvitations = require('./routes/rfq_invitations');
+rfqInvitations.connection = connection;
+app.use('/rfq_invitations', htmxErrorAlerts, rfqInvitations);
+
+// =====================================
+// 13. DELIVERY TRACKING ROUTES
+// =====================================
+
+const deliveries = require('./routes/deliveries');
+deliveries.connection = connection;
+app.use('/deliveries', htmxErrorAlerts, deliveries);
+
 app.listen(PORT, () => {
     console.log(`SUPPLIX web server listening on port ${PORT}!`);
 });

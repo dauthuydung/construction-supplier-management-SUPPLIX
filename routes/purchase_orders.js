@@ -50,7 +50,17 @@ function generateId(prefix) {
 
 function handleDatabaseError(res, err, action) {
     console.error('PurchaseOrder ' + action + ' error:', err);
+    // Business rule rejected by a database trigger (SIGNAL SQLSTATE '45000'),
+    // e.g. "PO requires accepted quote and project-owning GC"
+    if (err.code === 'ER_SIGNAL_EXCEPTION') {
+        return res.status(400).send('Rule check failed: ' + err.sqlMessage);
+    }
     if (err.code === 'ER_DUP_ENTRY') {
+        const message = String(err.sqlMessage || err.message || '');
+        // PurchaseOrder.quotation_id is UNIQUE: one PO per quotation
+        if (message.includes('quotation_id')) {
+            return res.status(409).send('A Purchase Order already exists for this Quotation.');
+        }
         return res.status(409).send('Purchase Order ID already exists.');
     }
     if (err.code === 'ER_NO_REFERENCED_ROW_2' || err.code === 'ER_NO_REFERENCED_ROW') {
@@ -60,6 +70,53 @@ function handleDatabaseError(res, err, action) {
         return res.status(409).send('This record is referenced by other records and cannot be removed.');
     }
     return res.status(500).send('Unable to ' + action + ' Purchase Order. Please try again.');
+}
+
+// =====================================
+// PO STATUS FLOW
+// draft -> pending -> accepted -> in_progress -> fulfilled
+//                  -> rejected
+// =====================================
+
+const STATUS_LABELS = {
+    draft: 'Draft',
+    pending: 'Pending (sent to supplier)',
+    accepted: 'Accepted by supplier',
+    rejected: 'Rejected by supplier',
+    in_progress: 'In Progress',
+    fulfilled: 'Fulfilled'
+};
+
+// After acceptance the PO follows its delivery (routes/deliveries.js):
+// creating a delivery -> in_progress, delivery delivered -> fulfilled
+const NEXT_STATUSES = {
+    draft: ['pending'],
+    pending: ['accepted', 'rejected'],
+    accepted: [],
+    in_progress: [],
+    rejected: [],
+    fulfilled: []
+};
+
+const DELIVERY_DRIVEN_STATUSES = ['accepted', 'in_progress'];
+
+// Statuses a new PO may start with
+const INITIAL_STATUSES = ['draft', 'pending'];
+
+// A PO can be deleted only before it is sent, or after the supplier rejected it
+const DELETABLE_STATUSES = ['draft', 'rejected'];
+
+function canChangeStatus(from, to) {
+    return from === to || (NEXT_STATUSES[from] || []).includes(to);
+}
+
+// Options for the status dropdown: the current status plus allowed next steps
+function statusOptions(current) {
+    return [current, ...(NEXT_STATUSES[current] || [])].map(value => ({
+        value,
+        label: STATUS_LABELS[value] || value,
+        selected: value === current
+    }));
 }
 
 function sendSuccess(req, res) {
@@ -87,7 +144,10 @@ router.get('/', async (req, res) => {
             q.supplier_id,
             s.company_name AS supplier_name,
             po.status,
-            DATE_FORMAT(po.created_at, '%Y-%m-%d %H:%i') AS created_at
+            DATE_FORMAT(po.created_at, '%Y-%m-%d %H:%i') AS created_at,
+            (SELECT COALESCE(SUM(poi.agreed_unit_price * poi.quantity), 0)
+             FROM PO_Item poi
+             WHERE poi.po_id = po.po_id) AS total_amount
         FROM PurchaseOrder po
         LEFT JOIN ` + '`User`' + ` u ON po.created_by = u.user_id
         LEFT JOIN Quotation q ON po.quotation_id = q.quotation_id
@@ -108,6 +168,10 @@ router.get('/', async (req, res) => {
 
     try {
         const purchase_orders = await query(router.connection, sql, params);
+        purchase_orders.forEach(po => {
+            po.total_amount = formatMoney(po.total_amount);
+            po.canDelete = DELETABLE_STATUSES.includes(po.status);
+        });
         return res.render('purchase_orders/index', {
             layout: false,
             purchase_orders,
@@ -125,23 +189,28 @@ router.get('/', async (req, res) => {
 
 router.get('/add', async (req, res) => {
     try {
+        // The PO is issued by the GC who owns the RFQ's project
         const quotations = await query(router.connection, `
-            SELECT q.quotation_id, q.rfq_id, q.supplier_id, s.company_name
+            SELECT q.quotation_id, q.rfq_id, q.supplier_id, s.company_name,
+                   r.project_id, u.user_id AS owner_id, u.name AS owner_name
             FROM Quotation q
             JOIN Supplier s ON q.supplier_id = s.supplier_id
+            JOIN RFQ r ON q.rfq_id = r.rfq_id
+            JOIN Project p ON r.project_id = p.project_id
+            JOIN ` + '`User`' + ` u ON p.owner_user_id = u.user_id
             WHERE q.status = 'accepted'
             AND q.quotation_id NOT IN (SELECT quotation_id FROM PurchaseOrder)
             ORDER BY q.quotation_id ASC
         `);
 
-        const users = await query(router.connection,
-            'SELECT user_id, name FROM `User` WHERE role = \'GC\' ORDER BY name ASC'
-        );
+        // Coming from "Accept" on the comparison page: preselect that quotation
+        const preselected = String(req.query.quotation_id || '').trim();
+        quotations.forEach(q => { q.selected = q.quotation_id === preselected; });
 
         return res.render('purchase_orders/add', {
             layout: false,
             quotations,
-            users
+            preselected: quotations.some(q => q.selected) ? preselected : null
         });
     } catch (err) {
         console.error('Error loading Create PO form:', err);
@@ -156,24 +225,67 @@ router.get('/add', async (req, res) => {
 router.post('/add', async (req, res) => {
     const po_id = String(req.body.po_id || '').trim();
     const quotation_id = String(req.body.quotation_id || '').trim();
-    const created_by = String(req.body.created_by || '').trim();
     const status = String(req.body.status || '').trim();
 
     if (!po_id || po_id.length > 20) return res.status(400).send('Invalid PO ID.');
     if (!quotation_id) return res.status(400).send('Please select a Quotation.');
-    if (!created_by) return res.status(400).send('Please select a User.');
-    if (!['draft', 'pending', 'accepted', 'rejected', 'in_progress', 'fulfilled'].includes(status)) {
-        return res.status(400).send('Invalid status.');
+    if (!INITIAL_STATUSES.includes(status)) {
+        return res.status(400).send('A new Purchase Order must start as Draft or Pending.');
     }
 
+    const connection = router.connection;
+    let transactionStarted = false;
+
     try {
-        await query(router.connection, `
+        await beginTransaction(connection);
+        transactionStarted = true;
+
+        // Only an accepted quotation can become a purchase order
+        const quotationRows = await query(connection, `
+            SELECT q.status, p.owner_user_id
+            FROM Quotation q
+            JOIN RFQ r ON q.rfq_id = r.rfq_id
+            JOIN Project p ON r.project_id = p.project_id
+            WHERE q.quotation_id = ?
+            FOR UPDATE
+        `, [quotation_id]);
+        if (quotationRows.length === 0 || quotationRows[0].status !== 'accepted') {
+            await rollbackTransaction(connection);
+            return res.status(400).send('Only an accepted Quotation can be turned into a Purchase Order.');
+        }
+
+        // The GC who owns the project issues the PO (also required by trg_po_owner)
+        const created_by = quotationRows[0].owner_user_id;
+
+        const quotationItems = await query(connection, `
+            SELECT quotation_item_id, quantity, unit_price
+            FROM Quotation_Item
+            WHERE quotation_id = ?
+        `, [quotation_id]);
+
+        if (quotationItems.length === 0) {
+            await rollbackTransaction(connection);
+            return res.status(400).send('The selected Quotation has no items.');
+        }
+
+        await query(connection, `
             INSERT INTO PurchaseOrder (po_id, quotation_id, created_by, status)
             VALUES (?, ?, ?, ?)
         `, [po_id, quotation_id, created_by, status]);
 
+        // Copy every quotation item into the PO with the agreed price
+        for (const item of quotationItems) {
+            await query(connection, `
+                INSERT INTO PO_Item (po_item_id, po_id, quotation_item_id, quantity, agreed_unit_price)
+                VALUES (?, ?, ?, ?, ?)
+            `, [generateId('POI_'), po_id, item.quotation_item_id, item.quantity, item.unit_price]);
+        }
+
+        await commitTransaction(connection);
+        transactionStarted = false;
         return sendSuccess(req, res);
     } catch (err) {
+        if (transactionStarted) await rollbackTransaction(connection);
         return handleDatabaseError(res, err, 'create');
     }
 });
@@ -195,12 +307,9 @@ router.get('/edit/:id', async (req, res) => {
         if (rows.length === 0) return res.status(404).send('Purchase Order not found.');
 
         const po = rows[0];
-        po.statusDraft      = po.status === 'draft';
-        po.statusPending    = po.status === 'pending';
-        po.statusAccepted   = po.status === 'accepted';
-        po.statusRejected   = po.status === 'rejected';
-        po.statusInProgress = po.status === 'in_progress';
-        po.statusFulfilled  = po.status === 'fulfilled';
+        po.statusOptions = statusOptions(po.status);
+        po.isFinal = (NEXT_STATUSES[po.status] || []).length === 0;
+        po.isDeliveryDriven = DELIVERY_DRIVEN_STATUSES.includes(po.status);
 
         const quotations = await query(router.connection, `
             SELECT q.quotation_id, q.rfq_id, q.supplier_id, s.company_name
@@ -253,7 +362,7 @@ router.post('/edit/:id', async (req, res) => {
     const poId = String(req.params.id || '').trim();
     const status = String(req.body.status || '').trim();
 
-    if (!['draft', 'pending', 'accepted', 'rejected', 'in_progress', 'fulfilled'].includes(status)) {
+    if (!STATUS_LABELS[status]) {
         return res.status(400).send('Invalid status.');
     }
 
@@ -265,12 +374,20 @@ router.post('/edit/:id', async (req, res) => {
         transactionStarted = true;
 
         const existing = await query(connection,
-            `SELECT po_id FROM PurchaseOrder WHERE po_id = ? FOR UPDATE`,
+            `SELECT po_id, status FROM PurchaseOrder WHERE po_id = ? FOR UPDATE`,
             [poId]
         );
         if (existing.length === 0) {
             await rollbackTransaction(connection);
             return res.status(404).send('Purchase Order not found.');
+        }
+
+        const currentStatus = existing[0].status;
+        if (!canChangeStatus(currentStatus, status)) {
+            await rollbackTransaction(connection);
+            return res.status(400).send(
+                'Status cannot change from "' + currentStatus + '" to "' + status + '".'
+            );
         }
 
         await query(connection,
@@ -303,12 +420,20 @@ router.delete('/delete/:id', async (req, res) => {
         transactionStarted = true;
 
         const existing = await query(connection,
-            `SELECT po_id FROM PurchaseOrder WHERE po_id = ? FOR UPDATE`,
+            `SELECT po_id, status FROM PurchaseOrder WHERE po_id = ? FOR UPDATE`,
             [poId]
         );
         if (existing.length === 0) {
             await rollbackTransaction(connection);
             return res.status(404).send('Purchase Order not found.');
+        }
+
+        if (!DELETABLE_STATUSES.includes(existing[0].status)) {
+            await rollbackTransaction(connection);
+            return res.status(409).send(
+                'Purchase Order ' + poId + ' is "' + existing[0].status +
+                '" and has already been sent to the supplier, so it cannot be deleted.'
+            );
         }
 
         await query(connection, `DELETE FROM PO_Item WHERE po_id = ?`, [poId]);
@@ -322,6 +447,86 @@ router.delete('/delete/:id', async (req, res) => {
     } catch (err) {
         if (transactionStarted) await rollbackTransaction(connection);
         return handleDatabaseError(res, err, 'delete');
+    }
+});
+
+// =====================================
+// 7. PURCHASE ORDER DETAIL PAGE
+// =====================================
+
+function formatMoney(value) {
+    return Number(value).toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 4 // matches DECIMAL(18,4) in the schema
+    });
+}
+
+router.get('/view/:id', async (req, res) => {
+    const poId = String(req.params.id || '').trim();
+    const connection = router.connection;
+
+    try {
+        const rows = await query(connection, `
+            SELECT
+                po.po_id, po.quotation_id, po.created_by, po.status,
+                DATE_FORMAT(po.created_at, '%Y-%m-%d %H:%i') AS created_at,
+                u.name AS created_by_name,
+                q.rfq_id, q.delivery_terms,
+                r.project_id,
+                s.supplier_id, s.company_name, s.location, s.phone, s.email
+            FROM PurchaseOrder po
+            JOIN Quotation q ON po.quotation_id = q.quotation_id
+            JOIN Supplier s ON q.supplier_id = s.supplier_id
+            JOIN RFQ r ON q.rfq_id = r.rfq_id
+            LEFT JOIN ` + '`User`' + ` u ON po.created_by = u.user_id
+            WHERE po.po_id = ?
+        `, [poId]);
+
+        if (rows.length === 0) return res.status(404).send('Purchase Order not found.');
+
+        const po = rows[0];
+
+        const items = await query(connection, `
+            SELECT
+                m.name AS material_name, m.unit,
+                poi.quantity, poi.agreed_unit_price,
+                DATE_FORMAT(qi.delivery_date, '%Y-%m-%d') AS delivery_date
+            FROM PO_Item poi
+            JOIN Quotation_Item qi ON poi.quotation_item_id = qi.quotation_item_id
+            JOIN RFQ_Item ri ON qi.rfq_item_id = ri.rfq_item_id
+            JOIN Material m ON ri.material_id = m.material_id
+            WHERE poi.po_id = ?
+            ORDER BY m.name ASC
+        `, [poId]);
+
+        let total = 0;
+        items.forEach(item => {
+            const lineTotal = Number(item.agreed_unit_price) * Number(item.quantity);
+            total += lineTotal;
+            item.quantity = Number(item.quantity);
+            item.agreed_unit_price = formatMoney(item.agreed_unit_price);
+            item.line_total = formatMoney(lineTotal);
+        });
+
+        const deliveryRows = await query(connection, `
+            SELECT delivery_id, status, delay_reason,
+                   DATE_FORMAT(estimated_date, '%Y-%m-%d') AS estimated_date,
+                   DATE_FORMAT(actual_date, '%Y-%m-%d') AS actual_date,
+                   (status <> 'delivered' AND estimated_date < CURDATE()) AS is_overdue
+            FROM Delivery WHERE po_id = ?
+        `, [poId]);
+
+        return res.render('purchase_orders/view', {
+            layout: false,
+            po,
+            items,
+            total: formatMoney(total),
+            delivery: deliveryRows[0] || null,
+            canCreateDelivery: deliveryRows.length === 0 && po.status === 'accepted'
+        });
+    } catch (err) {
+        console.error('Error loading Purchase Order detail:', err);
+        return res.status(500).send('Database error');
     }
 });
 

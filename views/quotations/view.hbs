@@ -1,0 +1,156 @@
+<div class="container-fluid py-3">
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h2 class="fw-bold">Quotation {{quotation.quotation_id}}</h2>
+            <p class="text-muted mb-0">
+                From <strong>{{quotation.company_name}}</strong> for RFQ {{quotation.rfq_id}}
+            </p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="/quotations/compare/{{quotation.rfq_id}}"
+               hx-get="/quotations/compare/{{quotation.rfq_id}}"
+               hx-target="#main"
+               class="btn btn-outline-primary">
+                <i class="bi bi-bar-chart-line me-1"></i>Compare
+            </a>
+            {{#if quotation.canEdit}}
+            <a href="/quotations/edit/{{quotation.quotation_id}}"
+               hx-get="/quotations/edit/{{quotation.quotation_id}}"
+               hx-target="#main"
+               class="btn btn-outline-primary">
+                <i class="bi bi-pencil-square me-1"></i>Edit
+            </a>
+            {{/if}}
+            {{#if quotation.canCreatePo}}
+            <a href="/purchase_orders/add?quotation_id={{quotation.quotation_id}}"
+               hx-get="/purchase_orders/add?quotation_id={{quotation.quotation_id}}"
+               hx-target="#main"
+               class="btn btn-primary">
+                <i class="bi bi-cart-plus me-1"></i>Create PO
+            </a>
+            {{/if}}
+            <a href="/quotations/"
+               hx-get="/quotations/"
+               hx-target="#main"
+               class="btn btn-outline-secondary">
+                Back to Quotation List
+            </a>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-4">
+
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm rounded-4 h-100">
+                <div class="card-body p-4">
+                    <h6 class="text-muted text-uppercase small fw-bold">Quotation</h6>
+                    <dl class="row mb-0">
+                        <dt class="col-5">Status</dt>
+                        <dd class="col-7"><span class="badge {{statusBadge quotation.status}}">{{quotation.status}}</span></dd>
+                        <dt class="col-5">Created</dt>
+                        <dd class="col-7">{{quotation.created_at}}</dd>
+                        <dt class="col-5">Purchase Order</dt>
+                        <dd class="col-7">
+                            {{#if quotation.po_id}}
+                            <a href="/purchase_orders/view/{{quotation.po_id}}"
+                               hx-get="/purchase_orders/view/{{quotation.po_id}}"
+                               hx-target="#main">{{quotation.po_id}}</a>
+                            {{else}}<span class="text-muted">—</span>{{/if}}
+                        </dd>
+                        <dt class="col-5">Delivery Terms</dt>
+                        <dd class="col-7">{{#if quotation.delivery_terms}}{{quotation.delivery_terms}}{{else}}<span class="text-muted">—</span>{{/if}}</dd>
+                    </dl>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm rounded-4 h-100">
+                <div class="card-body p-4">
+                    <h6 class="text-muted text-uppercase small fw-bold">Supplier</h6>
+                    <dl class="row mb-0">
+                        <dt class="col-4">Company</dt>
+                        <dd class="col-8">{{quotation.company_name}}</dd>
+                        <dt class="col-4">ID</dt>
+                        <dd class="col-8">{{quotation.supplier_id}}</dd>
+                        <dt class="col-4">Location</dt>
+                        <dd class="col-8">{{quotation.location}}</dd>
+                        <dt class="col-4">Phone</dt>
+                        <dd class="col-8">{{quotation.phone}}</dd>
+                        <dt class="col-4">Email</dt>
+                        <dd class="col-8 text-break">{{quotation.email}}</dd>
+                    </dl>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm rounded-4 h-100">
+                <div class="card-body p-4">
+                    <h6 class="text-muted text-uppercase small fw-bold">RFQ</h6>
+                    <dl class="row mb-0">
+                        <dt class="col-5">RFQ ID</dt>
+                        <dd class="col-7">{{quotation.rfq_id}}</dd>
+                        <dt class="col-5">Project</dt>
+                        <dd class="col-7">{{quotation.project_id}}</dd>
+                        <dt class="col-5">Deadline</dt>
+                        <dd class="col-7">{{quotation.rfq_deadline}}</dd>
+                        <dt class="col-5">RFQ Status</dt>
+                        <dd class="col-7">{{quotation.rfq_status}}</dd>
+                    </dl>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-4">
+        <div class="card-body p-4">
+            <h5 class="fw-bold mb-3">Quoted Items</h5>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Material</th>
+                            <th class="text-end">Requested</th>
+                            <th class="text-end">Quoted Qty</th>
+                            <th class="text-end">Unit Price</th>
+                            <th class="text-end">Line Total</th>
+                            <th>Delivery Date</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {{#each items}}
+                        <tr>
+                            <td>{{material_name}} <span class="text-muted small">({{unit}})</span></td>
+                            <td class="text-end">{{requested_quantity}}</td>
+                            <td class="text-end">{{quantity}}</td>
+                            <td class="text-end">{{unit_price}}</td>
+                            <td class="text-end fw-semibold">{{line_total}}</td>
+                            <td class="{{#if isLate}}text-danger{{/if}}">
+                                {{delivery_date}}
+                                {{#if isLate}}
+                                <div class="small"><i class="bi bi-exclamation-triangle-fill"></i> needed by {{required_date}}</div>
+                                {{/if}}
+                            </td>
+                        </tr>
+                        {{else}}
+                        <tr>
+                            <td colspan="6" class="text-center text-muted py-4">No items.</td>
+                        </tr>
+                        {{/each}}
+                    </tbody>
+                    <tfoot>
+                        <tr class="table-light">
+                            <th colspan="4" class="text-end">Total Amount</th>
+                            <th class="text-end fs-5">{{total}}</th>
+                            <th></th>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+
+</div>

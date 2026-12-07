@@ -20,6 +20,14 @@
                   hx-target="#main"
                   hx-swap="innerHTML">
 
+                {{#if preselected}}
+                <div class="alert alert-success">
+                    <i class="bi bi-check-circle-fill me-2"></i>
+                    Quotation <strong>{{preselected}}</strong> was accepted and the RFQ is now closed.
+                    Fill in the details below to create the Purchase Order.
+                </div>
+                {{/if}}
+
                 <h5 class="fw-bold mb-4">Purchase Order Information</h5>
 
                 <div class="mb-3">
@@ -33,8 +41,8 @@
                     <select name="quotation_id" class="form-select" required>
                         <option value="">Select Quotation</option>
                         {{#each quotations}}
-                        <option value="{{quotation_id}}">
-                            {{quotation_id}} — RFQ: {{rfq_id}} — {{company_name}} ({{supplier_id}})
+                        <option value="{{quotation_id}}" {{#if selected}}selected{{/if}}>
+                            {{quotation_id}} — RFQ: {{rfq_id}} — {{company_name}} ({{supplier_id}}) — issued by {{owner_name}}
                         </option>
                         {{/each}}
                     </select>
@@ -42,24 +50,23 @@
 
                 <div class="mb-3">
                     <label class="form-label fw-semibold">Created By</label>
-                    <select name="created_by" class="form-select" required>
-                        <option value="">Select User</option>
-                        {{#each users}}
-                        <option value="{{user_id}}">{{name}} ({{user_id}})</option>
-                        {{/each}}
-                    </select>
+                    <div class="form-control bg-light text-muted">
+                        The general contractor who owns the RFQ's project
+                    </div>
+                    <div class="form-text">
+                        Set automatically: only the project owner may issue a Purchase Order.
+                    </div>
                 </div>
 
                 <div class="mb-4">
                     <label class="form-label fw-semibold">Status</label>
                     <select name="status" class="form-select" required>
                         <option value="draft">Draft</option>
-                        <option value="pending">Pending</option>
-                        <option value="accepted">Accepted</option>
-                        <option value="rejected">Rejected</option>
-                        <option value="in_progress">In Progress</option>
-                        <option value="fulfilled">Fulfilled</option>
+                        <option value="pending">Pending (send to supplier now)</option>
                     </select>
+                    <div class="form-text">
+                        A draft can still be deleted. Once pending, the PO has been sent to the supplier.
+                    </div>
                 </div>
 
                 <hr class="my-4">

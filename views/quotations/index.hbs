@@ -46,6 +46,7 @@
                             <th>RFQ ID</th>
                             <th>Supplier</th>
                             <th>Delivery Terms</th>
+                            <th class="text-end">Total Amount</th>
                             <th>Status</th>
                             <th>Created At</th>
                             <th>Actions</th>
@@ -55,24 +56,49 @@
                         {{#each quotations}}
                         <tr>
                             <td class="fw-semibold">{{quotation_id}}</td>
-                            <td>{{rfq_id}}</td>
+                            <td>
+                                {{rfq_id}}
+                                <div>
+                                    <a href="/quotations/compare/{{rfq_id}}"
+                                       hx-get="/quotations/compare/{{rfq_id}}"
+                                       hx-target="#main"
+                                       class="small text-decoration-none">
+                                        <i class="bi bi-bar-chart-line"></i> Compare
+                                    </a>
+                                </div>
+                            </td>
                             <td>
                                 {{supplier_name}}
                                 <div class="small text-muted">{{supplier_id}}</div>
                             </td>
                             <td>{{delivery_terms}}</td>
+                            <td class="text-end fw-semibold">{{total_amount}}</td>
                             <td>
-                                <span class="badge bg-secondary">{{status}}</span>
+                                <span class="badge {{statusBadge status}}">{{status}}</span>
                             </td>
                             <td>{{created_at}}</td>
                             <td>
-                                <div class="d-flex gap-2">
+                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                    <a href="/quotations/view/{{quotation_id}}"
+                                       hx-get="/quotations/view/{{quotation_id}}"
+                                       hx-target="#main"
+                                       class="btn btn-sm btn-outline-secondary">
+                                        <i class="bi bi-eye me-1"></i>View
+                                    </a>
+                                {{#if po_id}}
+                                    <span class="badge bg-light text-dark border">
+                                        <i class="bi bi-lock-fill me-1"></i>PO: {{po_id}}
+                                    </span>
+                                {{else}}
+                                    {{#if canEdit}}
                                     <a href="/quotations/edit/{{quotation_id}}"
                                        hx-get="/quotations/edit/{{quotation_id}}"
                                        hx-target="#main"
                                        class="btn btn-sm btn-outline-primary">
                                         <i class="bi bi-pencil-square me-1"></i>Edit
                                     </a>
+                                    {{/if}}
+                                    {{#if canDelete}}
                                     <button type="button"
                                             class="btn btn-sm btn-outline-danger"
                                             hx-delete="/quotations/delete/{{quotation_id}}"
@@ -81,12 +107,14 @@
                                             hx-confirm="Are you sure you want to delete Quotation {{quotation_id}}?">
                                         <i class="bi bi-trash me-1"></i>Delete
                                     </button>
+                                    {{/if}}
+                                {{/if}}
                                 </div>
                             </td>
                         </tr>
                         {{else}}
                         <tr>
-                            <td colspan="7" class="text-center text-muted py-4">
+                            <td colspan="8" class="text-center text-muted py-4">
                                 No quotations found.
                             </td>
                         </tr>

@@ -1,0 +1,148 @@
+<div class="container-fluid py-3">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold">Compare Quotations</h2>
+            <p class="text-muted mb-0">
+                RFQ <strong>{{rfq.rfq_id}}</strong>
+                · Project {{rfq.project_id}}
+                · Deadline {{rfq.deadline}}
+                · <span class="badge bg-secondary">{{rfq.status}}</span>
+            </p>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="/rfq_invitations/{{rfq.rfq_id}}"
+               hx-get="/rfq_invitations/{{rfq.rfq_id}}"
+               hx-target="#main"
+               class="btn btn-outline-success">
+                <i class="bi bi-envelope-plus me-1"></i>Invite Suppliers
+            </a>
+            <a href="/quotations/"
+               hx-get="/quotations/"
+               hx-target="#main"
+               class="btn btn-outline-secondary">
+                Back to Quotation List
+            </a>
+        </div>
+    </div>
+
+    {{#if hasQuotations}}
+    <div class="card border-0 shadow-sm rounded-4">
+        <div class="card-body p-4">
+
+            <div class="d-flex flex-wrap gap-3 small text-muted mb-3">
+                <span><span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">lowest</span> lowest unit price for the item</span>
+                <span><i class="bi bi-exclamation-triangle-fill text-danger"></i> delivery later than required date</span>
+                <span><i class="bi bi-trophy-fill text-warning"></i> best value: lowest total among complete quotations</span>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-bordered align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="min-width:220px;">Material</th>
+                            {{#each quotations}}
+                            <th class="text-center {{#if isBest}}table-warning{{/if}}" style="min-width:180px;">
+                                {{#if isBest}}<i class="bi bi-trophy-fill text-warning"></i>{{/if}}
+                                {{company_name}}
+                                <div class="small text-muted fw-normal">{{quotation_id}}</div>
+                                <span class="badge {{statusBadge status}}">{{status}}</span>
+                                {{#if po_id}}<span class="badge bg-light text-dark border">PO: {{po_id}}</span>{{/if}}
+                                {{#if canAccept}}
+                                <div class="mt-2">
+                                    <button type="button"
+                                            class="btn btn-sm btn-success"
+                                            hx-post="/quotations/accept/{{quotation_id}}"
+                                            hx-target="#main"
+                                            hx-confirm="Accept {{company_name}} ({{quotation_id}})? All other quotations for this RFQ will be rejected and the RFQ will be closed.">
+                                        <i class="bi bi-check2-circle me-1"></i>Accept
+                                    </button>
+                                </div>
+                                {{/if}}
+                                {{#if canCreatePo}}
+                                <div class="mt-2">
+                                    <a href="/purchase_orders/add?quotation_id={{quotation_id}}"
+                                       hx-get="/purchase_orders/add?quotation_id={{quotation_id}}"
+                                       hx-target="#main"
+                                       class="btn btn-sm btn-primary">
+                                        <i class="bi bi-cart-plus me-1"></i>Create PO
+                                    </a>
+                                </div>
+                                {{/if}}
+                            </th>
+                            {{/each}}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {{#each rows}}
+                        <tr>
+                            <td>
+                                <div class="fw-semibold">{{material_name}}</div>
+                                <div class="small text-muted">
+                                    Qty {{quantity}} {{unit}}
+                                    {{#if required_date}}· needed by {{required_date}}{{/if}}
+                                </div>
+                            </td>
+                            {{#each cells}}
+                            {{#if missing}}
+                            <td class="text-center text-muted">not quoted</td>
+                            {{else}}
+                            <td class="text-center {{#if isLowest}}table-success{{/if}}">
+                                <div class="fw-semibold">
+                                    {{unitPrice}}
+                                    {{#if isLowest}}<span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">lowest</span>{{/if}}
+                                </div>
+                                <div class="small text-muted">× {{quantity}} = {{lineTotal}}</div>
+                                <div class="small {{#if isLate}}text-danger{{else}}text-muted{{/if}}">
+                                    {{#if isLate}}<i class="bi bi-exclamation-triangle-fill"></i>{{/if}}
+                                    {{deliveryDate}}
+                                </div>
+                            </td>
+                            {{/if}}
+                            {{/each}}
+                        </tr>
+                        {{/each}}
+                    </tbody>
+                    <tfoot class="table-light">
+                        <tr>
+                            <th>Items quoted</th>
+                            {{#each quotations}}
+                            <td class="text-center {{#unless isComplete}}text-danger{{/unless}}">
+                                {{covered}} / {{../totalItems}}
+                            </td>
+                            {{/each}}
+                        </tr>
+                        <tr>
+                            <th>Total amount</th>
+                            {{#each quotations}}
+                            <td class="text-center fw-bold fs-5 {{#if isBest}}table-warning{{/if}}">{{total}}</td>
+                            {{/each}}
+                        </tr>
+                        <tr>
+                            <th>Latest delivery</th>
+                            {{#each quotations}}
+                            <td class="text-center">{{latestDelivery}}</td>
+                            {{/each}}
+                        </tr>
+                        <tr>
+                            <th>Delivery terms</th>
+                            {{#each quotations}}
+                            <td class="small">{{delivery_terms}}</td>
+                            {{/each}}
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+        </div>
+    </div>
+    {{else}}
+    <div class="card border-0 shadow-sm rounded-4">
+        <div class="card-body p-5 text-center text-muted">
+            <i class="bi bi-inbox" style="font-size:48px;"></i>
+            <p class="mt-3 mb-0">No quotations have been submitted for this RFQ yet.</p>
+        </div>
+    </div>
+    {{/if}}
+
+</div>

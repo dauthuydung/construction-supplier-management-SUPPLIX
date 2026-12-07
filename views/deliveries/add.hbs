@@ -1,0 +1,67 @@
+<div class="container-fluid py-3">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold">Create Delivery</h2>
+            <p class="text-muted">The supplier dispatches an accepted purchase order.</p>
+        </div>
+        <a href="/deliveries/"
+           hx-get="/deliveries/"
+           hx-target="#main"
+           class="btn btn-outline-secondary">
+            Back to Delivery List
+        </a>
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-4">
+        <div class="card-body p-4">
+
+            <form hx-post="/deliveries/add"
+                  hx-target="#main"
+                  hx-swap="innerHTML">
+
+                <h5 class="fw-bold mb-4">Delivery Information</h5>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Accepted Purchase Order</label>
+                    <select name="po_id" class="form-select" required>
+                        <option value="">Select Purchase Order</option>
+                        {{#each purchaseOrders}}
+                        <option value="{{po_id}}" {{#if selected}}selected{{/if}}>
+                            {{po_id}} — {{company_name}}{{#if promised_date}} — promised by {{promised_date}}{{/if}}
+                        </option>
+                        {{/each}}
+                    </select>
+                    <div class="form-text">
+                        Only purchase orders accepted by the supplier and not yet dispatched are listed.
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label fw-semibold">Estimated Delivery Date</label>
+                    <input type="date" name="estimated_date" class="form-control"
+                           value="{{defaultDate}}" required>
+                </div>
+
+                <div class="alert alert-light border small">
+                    <i class="bi bi-info-circle me-1"></i>
+                    The delivery starts as <strong>dispatched</strong> and the purchase order
+                    moves to <strong>in progress</strong>.
+                </div>
+
+                <hr class="my-4">
+
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-truck me-2"></i>Create Delivery
+                    </button>
+                    <a href="/deliveries/"
+                       hx-get="/deliveries/"
+                       hx-target="#main"
+                       class="btn btn-outline-secondary">Cancel</a>
+                </div>
+
+            </form>
+        </div>
+    </div>
+</div>
