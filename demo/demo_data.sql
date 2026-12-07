@@ -13,11 +13,40 @@
 --                       (Compare / Accept / Quote / Decline live)
 --   RFQ_D04  draft   -> no invitations yet (recommended suppliers)
 --
+-- Login accounts (passwords are shared by the team, only bcrypt hashes here):
+--   gc.test@example.com        GC        owns project P101
+--   supplier.test@example.com  Supplier  linked to Horizon Masonry (41362204)
+--   pm.test@example.com        PM        member of project P101
+-- Existing accounts with these emails are reused, not overwritten.
+--
 -- Re-runnable: the first section removes only the demo records.
 -- Run: mysql SUPPLIX_A3_SUBMISSION < demo/demo_data.sql
 -- =====================================================================
 
 START TRANSACTION;
+
+-- ---------------------------------------------------------------------
+-- A. LOGIN ACCOUNTS (created only when the email does not exist yet)
+-- ---------------------------------------------------------------------
+
+INSERT INTO `User` (user_id, name, email, password_hash, role)
+SELECT 'U_GC_TEST', 'Test General Contractor', 'gc.test@example.com',
+       '$2b$12$78jEQPpH.XpuHGiIkQbs/OiYSokS3KfazJb0GIk/rY1eLcMhyuoSe', 'GC'
+WHERE NOT EXISTS (SELECT 1 FROM `User` WHERE email = 'gc.test@example.com');
+
+INSERT INTO `User` (user_id, name, email, password_hash, role)
+SELECT 'U_SUP_TEST', 'Test Supplier (Horizon Masonry)', 'supplier.test@example.com',
+       '$2b$12$TrlLHR51vavyDOZTTEcNZOW6GdtblENOvedeO4pSRp5.NhTKYdM2m', 'Supplier'
+WHERE NOT EXISTS (SELECT 1 FROM `User` WHERE email = 'supplier.test@example.com');
+
+INSERT INTO `User` (user_id, name, email, password_hash, role)
+SELECT 'U_PM_TEST', 'Test Project Manager', 'pm.test@example.com',
+       '$2b$12$6YbTzhop2Xpq/sOjgBDccOFRlwDwuXGTvA8GDO33W4uEueTk24c/m', 'PM'
+WHERE NOT EXISTS (SELECT 1 FROM `User` WHERE email = 'pm.test@example.com');
+
+SET @gc  = (SELECT user_id FROM `User` WHERE email = 'gc.test@example.com');
+SET @sup = (SELECT user_id FROM `User` WHERE email = 'supplier.test@example.com');
+SET @pm  = (SELECT user_id FROM `User` WHERE email = 'pm.test@example.com');
 
 -- ---------------------------------------------------------------------
 -- 0. REMOVE PREVIOUS DEMO RECORDS (children first)
@@ -42,15 +71,22 @@ WHERE (supplier_id, material_id) IN (
     ('25510665','13718431'), ('25510665','01980765'),
     ('72053441','89788677'), ('72053441','70993218')
 );
+DELETE FROM ProjectMember WHERE project_id = 'P101';
 DELETE FROM Project WHERE project_id = 'P101';
 
 -- ---------------------------------------------------------------------
--- 1. PROJECT (owned by the general contractor U001)
+-- 1. PROJECT (owned by the GC test account, PM test account is a member)
 -- ---------------------------------------------------------------------
 
 INSERT INTO Project (project_id, owner_user_id, name, location, status, start_date, end_date)
-VALUES ('P101', 'U001', 'Riverside Avenue Drainage & Sidewalk Upgrade',
+VALUES ('P101', @gc, 'Riverside Avenue Drainage & Sidewalk Upgrade',
         'Riverton, NY', 'active', '2026-10-01', '2027-03-31');
+
+INSERT INTO ProjectMember (project_id, user_id) VALUES ('P101', @pm);
+
+-- The supplier test account represents Horizon Masonry
+UPDATE Supplier SET user_id = NULL WHERE user_id = @sup AND supplier_id <> '41362204';
+UPDATE Supplier SET user_id = @sup WHERE supplier_id = '41362204';
 
 -- ---------------------------------------------------------------------
 -- 2. SUPPLIER CATALOGUES (story a: suppliers post what they can provide)
@@ -95,7 +131,7 @@ INSERT INTO SupplierMaterial (supplier_id, material_id, unit_price, stock_availa
 -- ---------------------------------------------------------------------
 
 INSERT INTO RFQ (rfq_id, project_id, created_by, deadline, status, created_at)
-VALUES ('RFQ_D01', 'P101', 'U001', '2026-10-20', 'closed', '2026-10-06 09:15:00');
+VALUES ('RFQ_D01', 'P101', @gc, '2026-10-20', 'closed', '2026-10-06 09:15:00');
 
 INSERT INTO RFQ_Item (rfq_item_id, rfq_id, material_id, quantity, required_date) VALUES
 ('RI_D01_1', 'RFQ_D01', '70993218', 420, '2026-11-25'),
@@ -116,7 +152,7 @@ INSERT INTO Quotation_Item (quotation_item_id, quotation_id, rfq_item_id, unit_p
 ('QI_D01_B2', 'QT_D01_B', 'RI_D01_2', 2240, 180, '2026-11-24');
 
 INSERT INTO PurchaseOrder (po_id, quotation_id, created_by, status, created_at)
-VALUES ('PO_D01', 'QT_D01_A', 'U001', 'fulfilled', '2026-10-22 11:00:00');
+VALUES ('PO_D01', 'QT_D01_A', @gc, 'fulfilled', '2026-10-22 11:00:00');
 
 INSERT INTO PO_Item (po_item_id, po_id, quotation_item_id, quantity, agreed_unit_price) VALUES
 ('POI_D01_1', 'PO_D01', 'QI_D01_A1', 420,  195),
@@ -130,7 +166,7 @@ VALUES ('DLV_D01', 'PO_D01', 'delivered', '2026-11-20', '2026-11-19', NULL);
 -- ---------------------------------------------------------------------
 
 INSERT INTO RFQ (rfq_id, project_id, created_by, deadline, status, created_at)
-VALUES ('RFQ_D02', 'P101', 'U001', '2026-11-10', 'closed', '2026-10-27 08:45:00');
+VALUES ('RFQ_D02', 'P101', @gc, '2026-11-10', 'closed', '2026-10-27 08:45:00');
 
 INSERT INTO RFQ_Item (rfq_item_id, rfq_id, material_id, quantity, required_date) VALUES
 ('RI_D02_1', 'RFQ_D02', '89788677',  95, '2026-12-05'),
@@ -151,7 +187,7 @@ INSERT INTO Quotation_Item (quotation_item_id, quotation_id, rfq_item_id, unit_p
 ('QI_D02_B2', 'QT_D02_B', 'RI_D02_2', 2420, 60, '2026-12-04');
 
 INSERT INTO PurchaseOrder (po_id, quotation_id, created_by, status, created_at)
-VALUES ('PO_D02', 'QT_D02_A', 'U001', 'in_progress', '2026-11-12 10:30:00');
+VALUES ('PO_D02', 'QT_D02_A', @gc, 'in_progress', '2026-11-12 10:30:00');
 
 INSERT INTO PO_Item (po_item_id, po_id, quotation_item_id, quantity, agreed_unit_price) VALUES
 ('POI_D02_1', 'PO_D02', 'QI_D02_A1', 95, 1050),
@@ -166,7 +202,7 @@ VALUES ('DLV_D02', 'PO_D02', 'delayed', '2026-12-03', NULL,
 -- ---------------------------------------------------------------------
 
 INSERT INTO RFQ (rfq_id, project_id, created_by, deadline, status, created_at)
-VALUES ('RFQ_D03', 'P101', 'U001', '2026-12-20', 'open', '2026-11-28 13:00:00');
+VALUES ('RFQ_D03', 'P101', @gc, '2026-12-20', 'open', '2026-11-28 13:00:00');
 
 INSERT INTO RFQ_Item (rfq_item_id, rfq_id, material_id, quantity, required_date) VALUES
 ('RI_D03_1', 'RFQ_D03', '13718431',  650, '2027-01-05'),
@@ -199,7 +235,7 @@ INSERT INTO Quotation_Item (quotation_item_id, quotation_id, rfq_item_id, unit_p
 -- ---------------------------------------------------------------------
 
 INSERT INTO RFQ (rfq_id, project_id, created_by, deadline, status, created_at)
-VALUES ('RFQ_D04', 'P101', 'U001', '2027-01-15', 'draft', '2026-12-05 17:30:00');
+VALUES ('RFQ_D04', 'P101', @gc, '2027-01-15', 'draft', '2026-12-05 17:30:00');
 
 INSERT INTO RFQ_Item (rfq_item_id, rfq_id, material_id, quantity, required_date) VALUES
 ('RI_D04_1', 'RFQ_D04', '01980765', 240, '2027-02-15');
