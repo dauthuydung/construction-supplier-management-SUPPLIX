@@ -1,8 +1,12 @@
 <div class="container-fluid py-3">
 
+    <!-- PAGE HEADER -->
+
     <div class="d-flex justify-content-between align-items-center mb-4">
+
         <div>
             <h2 class="fw-bold">RFQ Management</h2>
+
             <p class="text-muted">
                 Manage requests for quotation for construction projects.
             </p>
@@ -12,44 +16,64 @@
            hx-get="/rfqs/add"
            hx-target="#main"
            class="btn btn-primary">
+
             <i class="bi bi-plus-circle me-2"></i>
             Create RFQ
+
         </a>
+
     </div>
 
+
+    <!-- RFQ LIST -->
+
     <div class="card border-0 shadow-sm rounded-4">
+
         <div class="card-body p-4">
 
             <h5 class="fw-bold mb-4">RFQ List</h5>
 
+
             <!-- RFQ SEARCH -->
+
             <form hx-get="/rfqs/"
                   hx-target="#main"
                   hx-swap="innerHTML"
                   class="row g-3 mb-4">
 
                 <div class="col-md-9">
+
                     <input type="text"
                            name="search"
                            class="form-control"
                            placeholder="Search by RFQ ID or Project..."
                            value="{{search}}">
+
                 </div>
 
                 <div class="col-md-3">
+
                     <button type="submit"
                             class="btn btn-primary w-100">
+
                         <i class="bi bi-search me-2"></i>
                         Search RFQ
+
                     </button>
+
                 </div>
+
             </form>
 
+
             <!-- RFQ TABLE -->
+
             <div class="table-responsive">
+
                 <table class="table table-hover align-middle">
 
                     <thead class="table-light">
+
                         <tr>
                             <th>RFQ ID</th>
                             <th>Project</th>
@@ -59,76 +83,211 @@
                             <th>Created At</th>
                             <th>Actions</th>
                         </tr>
+
                     </thead>
 
+
                     <tbody>
+
                         {{#each rfqs}}
+
                         <tr>
+
+                            <!-- RFQ ID -->
+
                             <td class="fw-semibold">
-                                {{rfq_id}}
+
+                                <a href="/rfqs/detail/{{rfq_id}}"
+                                   hx-get="/rfqs/detail/{{rfq_id}}"
+                                   hx-target="#main"
+                                   class="text-decoration-none">
+
+                                    {{rfq_id}}
+
+                                </a>
+
                             </td>
 
+
+                            <!-- PROJECT -->
+
                             <td>
+
                                 {{project_name}}
+
                                 <div class="small text-muted">
                                     {{project_id}}
                                 </div>
+
                             </td>
+
+
+                            <!-- CREATED BY -->
 
                             <td>
                                 {{created_by_name}}
                             </td>
 
-                            <td>{{deadline}}</td>
+
+                            <!-- DEADLINE -->
 
                             <td>
-                                <span class="badge bg-secondary">
-                                    {{status}}
-                                </span>
+                                {{deadline}}
                             </td>
 
-                            <td>{{created_at}}</td>
+
+                            <!-- STATUS -->
 
                             <td>
-                                <div class="d-flex gap-2">
 
-                                    <!-- EDIT RFQ -->
+                                {{#if isDraft}}
+
+                                <span class="badge bg-warning text-dark">
+
+                                    <i class="bi bi-pencil me-1"></i>
+                                    Draft
+
+                                </span>
+
+                                {{/if}}
+
+
+                                {{#if isOpen}}
+
+                                <span class="badge bg-success">
+
+                                    <i class="bi bi-send me-1"></i>
+                                    Open
+
+                                </span>
+
+                                {{/if}}
+
+
+                                {{#if isClosed}}
+
+                                <span class="badge bg-secondary">
+
+                                    <i class="bi bi-lock-fill me-1"></i>
+                                    Closed
+
+                                </span>
+
+                                {{/if}}
+
+                            </td>
+
+
+                            <!-- CREATED AT -->
+
+                            <td>
+                                {{created_at}}
+                            </td>
+
+
+                            <!-- ACTIONS -->
+
+                            <td>
+
+                                <div class="d-flex flex-wrap gap-2">
+
+
+                                    <!-- VIEW RFQ -->
+
+                                    <a href="/rfqs/detail/{{rfq_id}}"
+                                       hx-get="/rfqs/detail/{{rfq_id}}"
+                                       hx-target="#main"
+                                       class="btn btn-sm btn-outline-info">
+
+                                        <i class="bi bi-eye me-1"></i>
+                                        View
+
+                                    </a>
+
+
+                                    <!-- EDIT RFQ: DRAFT ONLY -->
+
+                                    {{#if canEdit}}
+
                                     <a href="/rfqs/edit/{{rfq_id}}"
                                        hx-get="/rfqs/edit/{{rfq_id}}"
                                        hx-target="#main"
                                        class="btn btn-sm btn-outline-primary">
+
                                         <i class="bi bi-pencil-square me-1"></i>
                                         Edit
+
                                     </a>
 
-                                    <!-- DELETE RFQ -->
+                                    {{/if}}
+
+
+                                    <!-- DELETE RFQ: DRAFT ONLY -->
+
+                                    {{#if canDelete}}
+
                                     <button type="button"
                                             class="btn btn-sm btn-outline-danger"
                                             hx-delete="/rfqs/delete/{{rfq_id}}"
                                             hx-target="#main"
                                             hx-swap="innerHTML"
                                             hx-confirm="Are you sure you want to delete RFQ {{rfq_id}}? This action cannot be undone.">
+
                                         <i class="bi bi-trash me-1"></i>
                                         Delete
+
                                     </button>
 
+                                    {{/if}}
+
+
+                                    <!-- LOCKED RFQ -->
+
+                                    {{#if isLocked}}
+
+                                    <span class="text-muted small
+                                                 d-inline-flex
+                                                 align-items-center">
+
+                                        <i class="bi bi-lock-fill me-1"></i>
+                                        Locked
+
+                                    </span>
+
+                                    {{/if}}
+
                                 </div>
+
                             </td>
+
                         </tr>
+
                         {{else}}
+
                         <tr>
+
                             <td colspan="7"
                                 class="text-center text-muted py-4">
+
+                                <i class="bi bi-inbox fs-3 d-block mb-2">
+                                </i>
+
                                 No RFQs found.
+
                             </td>
+
                         </tr>
+
                         {{/each}}
+
                     </tbody>
 
                 </table>
+
             </div>
 
         </div>
+
     </div>
 
 </div>

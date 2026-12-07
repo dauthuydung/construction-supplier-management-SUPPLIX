@@ -1,9 +1,12 @@
-
 <div class="container-fluid py-3">
 
+    <!-- PAGE HEADER -->
+
     <div class="d-flex justify-content-between align-items-center mb-4">
+
         <div>
             <h2 class="fw-bold">Edit RFQ</h2>
+
             <p class="text-muted">
                 Update request for quotation information and materials.
             </p>
@@ -13,123 +16,300 @@
            hx-get="/rfqs/"
            hx-target="#main"
            class="btn btn-outline-secondary">
+
+            <i class="bi bi-arrow-left me-2"></i>
             Back to RFQ List
+
         </a>
+
     </div>
 
+
+    <!-- DRAFT INFORMATION -->
+
+    <div class="alert alert-info rounded-3">
+
+        <i class="bi bi-info-circle me-2"></i>
+
+        This RFQ is currently in Draft status.
+        You can modify its information and materials
+        before sending it to suppliers.
+
+    </div>
+
+
+    <!-- EDIT RFQ FORM -->
+
     <div class="card border-0 shadow-sm rounded-4">
+
         <div class="card-body p-4">
 
-            <form hx-post="/rfqs/edit/{{rfq.rfq_id}}"
+            <form id="edit-rfq-form"
+                  hx-post="/rfqs/edit/{{rfq.rfq_id}}"
                   hx-target="#main"
-                  hx-swap="innerHTML">
+                  hx-swap="innerHTML"
+                  hx-on::before-request="validateEditRFQ(event)">
 
-                <h5 class="fw-bold mb-4">RFQ Information</h5>
 
-                <div class="mb-3">
-                    <label class="form-label fw-semibold">RFQ ID</label>
-                    <input type="text"
-                           class="form-control"
-                           value="{{rfq.rfq_id}}"
-                           readonly>
+                <!-- VALIDATION MESSAGE -->
+
+                <div id="rfq-edit-error"
+                     class="alert alert-danger d-none"
+                     role="alert">
                 </div>
 
+
+                <!-- RFQ INFORMATION -->
+
+                <h5 class="fw-bold mb-4">
+                    RFQ Information
+                </h5>
+
+
+                <!-- RFQ ID -->
+
                 <div class="mb-3">
-                    <label class="form-label fw-semibold">Project</label>
+
+                    <label class="form-label fw-semibold">
+                        RFQ ID
+                    </label>
+
+                    <div class="input-group">
+
+                        <input type="text"
+                               class="form-control bg-light"
+                               value="{{rfq.rfq_id}}"
+                               readonly>
+
+                        <span class="input-group-text">
+
+                            <i class="bi bi-lock-fill"></i>
+
+                        </span>
+
+                    </div>
+
+                    <div class="form-text">
+                        The RFQ ID cannot be changed.
+                    </div>
+
+                </div>
+
+
+                <!-- PROJECT -->
+
+                <div class="mb-3">
+
+                    <label class="form-label fw-semibold">
+                        Project
+                    </label>
+
                     <select name="project_id"
                             class="form-select"
                             required>
-                        <option value="">Select Project</option>
+
+                        <option value="">
+                            Select Project
+                        </option>
+
                         {{#each projects}}
+
                         <option value="{{project_id}}"
                             {{#if selected}}selected{{/if}}>
+
                             {{name}} ({{project_id}})
+
                         </option>
+
                         {{/each}}
+
                     </select>
+
                 </div>
 
+
+                <!-- CREATED BY -->
+
                 <div class="mb-3">
-                    <label class="form-label fw-semibold">Created By</label>
+
+                    <label class="form-label fw-semibold">
+                        Created By
+                    </label>
+
                     <select name="created_by"
                             class="form-select"
                             required>
-                        <option value="">Select User</option>
+
+                        <option value="">
+                            Select User
+                        </option>
+
                         {{#each users}}
+
                         <option value="{{user_id}}"
                             {{#if selected}}selected{{/if}}>
+
                             {{name}} ({{user_id}})
+
                         </option>
+
                         {{/each}}
+
                     </select>
+
                 </div>
 
+
+                <!-- DEADLINE -->
+
                 <div class="mb-3">
-                    <label class="form-label fw-semibold">Deadline</label>
+
+                    <label class="form-label fw-semibold">
+                        Quotation Deadline
+                    </label>
+
                     <input type="date"
                            name="deadline"
                            class="form-control"
                            value="{{rfq.deadline}}"
                            required>
+
                 </div>
 
+
+                <!-- LOCKED STATUS -->
+
                 <div class="mb-4">
-                    <label class="form-label fw-semibold">Status</label>
-                    <select name="status"
-                            class="form-select"
-                            required>
-                        <option value="draft"
-                            {{#if statusDraft}}selected{{/if}}>
-                            Draft
-                        </option>
-                        <option value="open"
-                            {{#if statusOpen}}selected{{/if}}>
-                            Open
-                        </option>
-                        <option value="closed"
-                            {{#if statusClosed}}selected{{/if}}>
-                            Closed
-                        </option>
-                    </select>
+
+                    <label class="form-label fw-semibold">
+                        Status
+                    </label>
+
+                    <div class="input-group">
+
+                        <input type="text"
+                               class="form-control bg-light"
+                               value="Draft"
+                               readonly>
+
+                        <span class="input-group-text">
+
+                            <i class="bi bi-lock-fill"></i>
+
+                        </span>
+
+                    </div>
+
+                    <input type="hidden"
+                           name="status"
+                           value="draft">
+
+                    <div class="form-text">
+
+                        The status will change to Open
+                        when the RFQ is sent to suppliers.
+
+                    </div>
+
                 </div>
+
 
                 <hr class="my-4">
 
-                <h5 class="fw-bold mb-2">RFQ Materials</h5>
-                <p class="text-muted">
-                    Edit materials, quantities, and required dates.
-                </p>
+
+                <!-- RFQ MATERIALS -->
+
+                <div class="mb-3">
+
+                    <h5 class="fw-bold mb-1">
+                        RFQ Materials
+                    </h5>
+
+                    <p class="text-muted mb-0">
+
+                        Search, add, update, or remove
+                        materials before sending the RFQ.
+
+                    </p>
+
+                </div>
+
+
+                <!-- MATERIAL TABLE -->
 
                 <div class="table-responsive">
+
                     <table class="table table-bordered align-middle">
+
                         <thead class="table-light">
+
                             <tr>
-                                <th style="width:45%">Material</th>
-                                <th style="width:20%">Quantity</th>
-                                <th style="width:25%">Required Date</th>
-                                <th style="width:10%">Action</th>
+
+                                <th style="width:45%">
+                                    Material
+                                </th>
+
+                                <th style="width:20%">
+                                    Quantity
+                                </th>
+
+                                <th style="width:25%">
+                                    Required Date
+                                </th>
+
+                                <th style="width:10%">
+                                    Action
+                                </th>
+
                             </tr>
+
                         </thead>
+
 
                         <tbody id="rfq-edit-material-rows">
 
                             {{#each rfqItems}}
+
                             <tr class="rfq-edit-material-row">
-                                <td>
-                                    <select name="material_id[]"
-                                            class="form-select"
-                                            required>
-                                        <option value="">Select Material</option>
-                                        {{#each materialOptions}}
-                                        <option value="{{material_id}}"
-                                            {{#if selected}}selected{{/if}}>
-                                            {{name}} ({{unit}})
-                                        </option>
-                                        {{/each}}
-                                    </select>
-                                </td>
+
+                                <!-- MATERIAL -->
 
                                 <td>
+
+                                    <input type="search"
+                                           class="form-control form-control-sm mb-2 rfq-edit-material-search"
+                                           placeholder="Search material name or ID..."
+                                           oninput="filterEditRFQMaterials(this)">
+
+                                    <select name="material_id[]"
+                                            class="form-select rfq-edit-material-select"
+                                            onchange="checkEditRFQMaterialSelection(this)"
+                                            required>
+
+                                        <option value="">
+                                            Select Material
+                                        </option>
+
+                                        {{#each materialOptions}}
+
+                                        <option value="{{material_id}}"
+                                            {{#if selected}}selected{{/if}}>
+
+                                            {{name}} ({{unit}}) - {{material_id}}
+
+                                        </option>
+
+                                        {{/each}}
+
+                                    </select>
+
+                                </td>
+
+
+                                <!-- QUANTITY -->
+
+                                <td>
+
                                     <input type="number"
                                            name="quantity[]"
                                            class="form-control"
@@ -137,112 +317,214 @@
                                            step="0.0001"
                                            value="{{quantity}}"
                                            required>
+
                                 </td>
 
+
+                                <!-- REQUIRED DATE -->
+
                                 <td>
+
                                     <input type="date"
                                            name="required_date[]"
                                            class="form-control"
                                            value="{{required_date}}">
+
                                 </td>
+
+
+                                <!-- REMOVE MATERIAL -->
 
                                 <td class="text-center">
+
                                     <button type="button"
                                             class="btn btn-outline-danger btn-sm"
-                                            onclick="removeEditRFQMaterial(this)">
+                                            onclick="removeEditRFQMaterial(this)"
+                                            title="Remove Material">
+
                                         <i class="bi bi-trash"></i>
+
                                     </button>
+
                                 </td>
+
                             </tr>
+
                             {{else}}
+
                             <tr class="rfq-edit-material-row">
+
                                 <td>
+
+                                    <input type="search"
+                                           class="form-control form-control-sm mb-2 rfq-edit-material-search"
+                                           placeholder="Search material name or ID..."
+                                           oninput="filterEditRFQMaterials(this)">
+
                                     <select name="material_id[]"
-                                            class="form-select"
+                                            class="form-select rfq-edit-material-select"
+                                            onchange="checkEditRFQMaterialSelection(this)"
                                             required>
-                                        <option value="">Select Material</option>
-                                        {{#each materials}}
-                                        <option value="{{material_id}}">
-                                            {{name}} ({{unit}})
+
+                                        <option value="">
+                                            Select Material
                                         </option>
+
+                                        {{#each materials}}
+
+                                        <option value="{{material_id}}">
+
+                                            {{name}} ({{unit}}) - {{material_id}}
+
+                                        </option>
+
                                         {{/each}}
+
                                     </select>
+
                                 </td>
 
                                 <td>
+
                                     <input type="number"
                                            name="quantity[]"
                                            class="form-control"
                                            min="0.0001"
                                            step="0.0001"
+                                           placeholder="Quantity"
                                            required>
+
                                 </td>
 
                                 <td>
+
                                     <input type="date"
                                            name="required_date[]"
                                            class="form-control">
+
                                 </td>
 
                                 <td class="text-center">
+
                                     <button type="button"
                                             class="btn btn-outline-danger btn-sm"
                                             onclick="removeEditRFQMaterial(this)">
+
                                         <i class="bi bi-trash"></i>
+
                                     </button>
+
                                 </td>
+
                             </tr>
+
                             {{/each}}
 
                         </tbody>
+
                     </table>
+
                 </div>
+
+
+                <!-- ADD MATERIAL -->
 
                 <button type="button"
                         class="btn btn-outline-primary mb-4"
                         onclick="addEditRFQMaterial()">
+
                     <i class="bi bi-plus-circle me-2"></i>
                     Add Material
+
                 </button>
+
 
                 <hr class="my-4">
 
+
+                <!-- SUBMIT ACTIONS -->
+
                 <div class="d-flex gap-2">
+
                     <button type="submit"
                             class="btn btn-primary">
+
                         <i class="bi bi-check-circle me-2"></i>
                         Save Changes
+
                     </button>
+
+
+                    <a href="/rfqs/detail/{{rfq.rfq_id}}"
+                       hx-get="/rfqs/detail/{{rfq.rfq_id}}"
+                       hx-target="#main"
+                       class="btn btn-outline-info">
+
+                        <i class="bi bi-eye me-2"></i>
+                        View RFQ
+
+                    </a>
+
 
                     <a href="/rfqs/"
                        hx-get="/rfqs/"
                        hx-target="#main"
                        class="btn btn-outline-secondary">
+
                         Cancel
+
                     </a>
+
                 </div>
 
             </form>
+
         </div>
+
     </div>
+
 </div>
 
+
+<!-- MATERIAL ROW TEMPLATE -->
+
 <template id="rfq-edit-material-template">
+
     <tr class="rfq-edit-material-row">
-        <td>
-            <select name="material_id[]"
-                    class="form-select"
-                    required>
-                <option value="">Select Material</option>
-                {{#each materials}}
-                <option value="{{material_id}}">
-                    {{name}} ({{unit}})
-                </option>
-                {{/each}}
-            </select>
-        </td>
 
         <td>
+
+            <input type="search"
+                   class="form-control form-control-sm mb-2 rfq-edit-material-search"
+                   placeholder="Search material name or ID..."
+                   oninput="filterEditRFQMaterials(this)">
+
+            <select name="material_id[]"
+                    class="form-select rfq-edit-material-select"
+                    onchange="checkEditRFQMaterialSelection(this)"
+                    required>
+
+                <option value="">
+                    Select Material
+                </option>
+
+                {{#each materials}}
+
+                <option value="{{material_id}}">
+
+                    {{name}} ({{unit}}) - {{material_id}}
+
+                </option>
+
+                {{/each}}
+
+            </select>
+
+        </td>
+
+
+        <td>
+
             <input type="number"
                    name="quantity[]"
                    class="form-control"
@@ -250,26 +532,196 @@
                    step="0.0001"
                    placeholder="Quantity"
                    required>
+
         </td>
 
+
         <td>
+
             <input type="date"
                    name="required_date[]"
                    class="form-control">
+
         </td>
+
 
         <td class="text-center">
+
             <button type="button"
                     class="btn btn-outline-danger btn-sm"
-                    onclick="removeEditRFQMaterial(this)">
+                    onclick="removeEditRFQMaterial(this)"
+                    title="Remove Material">
+
                 <i class="bi bi-trash"></i>
+
             </button>
+
         </td>
+
     </tr>
+
 </template>
 
+
 <script>
+
+    // =====================================
+    // DISPLAY VALIDATION MESSAGE
+    // =====================================
+
+    window.showEditRFQError = function (message) {
+
+        const errorBox = document.getElementById(
+            'rfq-edit-error'
+        );
+
+        if (!errorBox) return;
+
+        errorBox.textContent = message;
+
+        errorBox.classList.remove('d-none');
+
+        errorBox.scrollIntoView({
+            behavior: 'smooth',
+            block: 'nearest'
+        });
+
+    };
+
+
+    // =====================================
+    // CLEAR VALIDATION MESSAGE
+    // =====================================
+
+    window.clearEditRFQError = function () {
+
+        const errorBox = document.getElementById(
+            'rfq-edit-error'
+        );
+
+        if (!errorBox) return;
+
+        errorBox.textContent = '';
+
+        errorBox.classList.add('d-none');
+
+    };
+
+
+    // =====================================
+    // SEARCH MATERIALS
+    // =====================================
+
+    window.filterEditRFQMaterials = function (input) {
+
+        const row = input.closest('tr');
+
+        if (!row) return;
+
+        const select = row.querySelector(
+            '.rfq-edit-material-select'
+        );
+
+        const template = document.getElementById(
+            'rfq-edit-material-template'
+        );
+
+        if (!select || !template) return;
+
+        const sourceSelect = template.content.querySelector(
+            '.rfq-edit-material-select'
+        );
+
+        if (!sourceSelect) return;
+
+        const keyword = input.value
+            .trim()
+            .toLowerCase();
+
+        const selectedValue = select.value;
+
+        select.replaceChildren();
+
+        Array.from(sourceSelect.options).forEach(option => {
+
+            const optionText = option.textContent.toLowerCase();
+
+            const optionValue = option.value.toLowerCase();
+
+            const matches =
+                option.value === '' ||
+                option.value === selectedValue ||
+                optionText.includes(keyword) ||
+                optionValue.includes(keyword);
+
+            if (matches) {
+
+                select.appendChild(
+                    option.cloneNode(true)
+                );
+
+            }
+
+        });
+
+        select.value = selectedValue;
+
+    };
+
+
+    // =====================================
+    // PREVENT DUPLICATE MATERIAL SELECTION
+    // =====================================
+
+    window.checkEditRFQMaterialSelection = function (select) {
+
+        clearEditRFQError();
+
+        const selectedValue = select.value
+            .trim()
+            .toLowerCase();
+
+        if (!selectedValue) return;
+
+        const selects = document.querySelectorAll(
+            '#rfq-edit-material-rows .rfq-edit-material-select'
+        );
+
+        let duplicate = false;
+
+        selects.forEach(otherSelect => {
+
+            if (
+                otherSelect !== select &&
+                otherSelect.value.trim().toLowerCase() === selectedValue
+            ) {
+
+                duplicate = true;
+
+            }
+
+        });
+
+        if (duplicate) {
+
+            select.value = '';
+
+            showEditRFQError(
+                'This material has already been selected. ' +
+                'Please select a different material.'
+            );
+
+        }
+
+    };
+
+
+    // =====================================
+    // ADD MATERIAL ROW
+    // =====================================
+
     window.addEditRFQMaterial = function () {
+
         const tbody = document.getElementById(
             'rfq-edit-material-rows'
         );
@@ -283,9 +735,18 @@
         tbody.appendChild(
             template.content.cloneNode(true)
         );
+
+        clearEditRFQError();
+
     };
 
+
+    // =====================================
+    // REMOVE MATERIAL ROW
+    // =====================================
+
     window.removeEditRFQMaterial = function (button) {
+
         const tbody = document.getElementById(
             'rfq-edit-material-rows'
         );
@@ -297,12 +758,128 @@
         );
 
         if (rows.length <= 1) {
-            alert(
+
+            showEditRFQError(
                 'An RFQ must contain at least one material.'
             );
+
             return;
+
         }
 
         button.closest('tr').remove();
+
+        clearEditRFQError();
+
     };
+
+
+    // =====================================
+    // VALIDATE BEFORE SUBMISSION
+    // =====================================
+
+    window.validateEditRFQ = function (event) {
+
+        clearEditRFQError();
+
+        const selects = document.querySelectorAll(
+            '#rfq-edit-material-rows .rfq-edit-material-select'
+        );
+
+        const selectedMaterials = new Set();
+
+        if (selects.length === 0) {
+
+            event.preventDefault();
+
+            showEditRFQError(
+                'Please select at least one material.'
+            );
+
+            return;
+
+        }
+
+        for (const select of selects) {
+
+            const materialId = select.value
+                .trim()
+                .toLowerCase();
+
+            if (!materialId) {
+
+                event.preventDefault();
+
+                showEditRFQError(
+                    'Please select a material for every row.'
+                );
+
+                return;
+
+            }
+
+            if (selectedMaterials.has(materialId)) {
+
+                event.preventDefault();
+
+                showEditRFQError(
+                    'Duplicate materials are not allowed in one RFQ.'
+                );
+
+                return;
+
+            }
+
+            selectedMaterials.add(materialId);
+
+        }
+
+    };
+
+
+    // =====================================
+    // DISPLAY SERVER VALIDATION ERRORS
+    // =====================================
+
+    window.handleEditRFQResponseError = function (event) {
+
+        const form = document.getElementById(
+            'edit-rfq-form'
+        );
+
+        if (!form) return;
+
+        if (event.detail.elt !== form) return;
+
+        const xhr = event.detail.xhr;
+
+        if (!xhr) return;
+
+        const message = xhr.responseText ||
+            'Unable to update RFQ. Please try again.';
+
+        showEditRFQError(message);
+
+    };
+
+
+    // Avoid duplicate listeners after HTMX page swaps
+
+    if (window.rfqEditErrorListener) {
+
+        document.removeEventListener(
+            'htmx:responseError',
+            window.rfqEditErrorListener
+        );
+
+    }
+
+    window.rfqEditErrorListener =
+        window.handleEditRFQResponseError;
+
+    document.addEventListener(
+        'htmx:responseError',
+        window.rfqEditErrorListener
+    );
+
 </script>

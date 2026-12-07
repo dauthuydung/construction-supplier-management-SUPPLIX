@@ -1,0 +1,1526 @@
+<div class="container-fluid py-3">
+
+    <!-- ===================================== -->
+    <!-- PAGE HEADER -->
+    <!-- ===================================== -->
+
+    <div class="d-flex justify-content-between
+                align-items-center mb-4">
+
+        <div>
+
+            <h2 class="fw-bold">
+                RFQ Details
+            </h2>
+
+            <p class="text-muted">
+                View request for quotation information,
+                requested materials, recommended suppliers,
+                and invited suppliers.
+            </p>
+
+        </div>
+
+        <a href="/rfqs/"
+           hx-get="/rfqs/"
+           hx-target="#main"
+           class="btn btn-outline-secondary">
+
+            <i class="bi bi-arrow-left me-2"></i>
+
+            Back to RFQ List
+
+        </a>
+
+    </div>
+
+
+    <!-- ===================================== -->
+    <!-- RFQ STATUS -->
+    <!-- ===================================== -->
+
+    {{#if rfq.isDraft}}
+
+    <div class="alert alert-warning rounded-3">
+
+        <i class="bi bi-pencil-square me-2"></i>
+
+        <strong>Draft RFQ:</strong>
+
+        This RFQ has not been sent to suppliers.
+        You can still edit its information and materials.
+        Select recommended suppliers to send this RFQ.
+
+    </div>
+
+    {{/if}}
+
+
+    {{#if rfq.isOpen}}
+
+    <div class="alert alert-success rounded-3">
+
+        <i class="bi bi-lock-fill me-2"></i>
+
+        <strong>Open RFQ:</strong>
+
+        This RFQ is open for quotations.
+        Editing and deleting are disabled.
+
+    </div>
+
+    {{/if}}
+
+
+    {{#if rfq.isClosed}}
+
+    <div class="alert alert-secondary rounded-3">
+
+        <i class="bi bi-lock-fill me-2"></i>
+
+        <strong>Closed RFQ:</strong>
+
+        This RFQ is closed and cannot be modified.
+
+    </div>
+
+    {{/if}}
+
+
+    <!-- ===================================== -->
+    <!-- SUMMARY CARDS -->
+    <!-- ===================================== -->
+
+    <div class="row g-3 mb-4">
+
+        <!-- RFQ Status -->
+
+        <div class="col-md-4">
+
+            <div class="card border-0 shadow-sm
+                        rounded-4 h-100">
+
+                <div class="card-body p-4">
+
+                    <p class="text-muted mb-2">
+                        RFQ Status
+                    </p>
+
+                    {{#if rfq.isDraft}}
+
+                    <span class="badge bg-warning
+                                 text-dark fs-6">
+                        Draft
+                    </span>
+
+                    {{/if}}
+
+                    {{#if rfq.isOpen}}
+
+                    <span class="badge bg-success fs-6">
+                        Open
+                    </span>
+
+                    {{/if}}
+
+                    {{#if rfq.isClosed}}
+
+                    <span class="badge bg-secondary fs-6">
+                        Closed
+                    </span>
+
+                    {{/if}}
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <!-- Requested Materials -->
+
+        <div class="col-md-4">
+
+            <div class="card border-0 shadow-sm
+                        rounded-4 h-100">
+
+                <div class="card-body p-4">
+
+                    <p class="text-muted mb-2">
+                        Requested Materials
+                    </p>
+
+                    <h3 class="fw-bold text-primary mb-0">
+                        {{itemCount}}
+                    </h3>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <!-- Invited Suppliers -->
+
+        <div class="col-md-4">
+
+            <div class="card border-0 shadow-sm
+                        rounded-4 h-100">
+
+                <div class="card-body p-4">
+
+                    <p class="text-muted mb-2">
+                        Invited Suppliers
+                    </p>
+
+                    <h3 class="fw-bold text-success mb-0">
+                        {{supplierCount}}
+                    </h3>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- ===================================== -->
+    <!-- RFQ INFORMATION -->
+    <!-- ===================================== -->
+
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+
+        <div class="card-body p-4">
+
+            <div class="d-flex justify-content-between
+                        align-items-center mb-4">
+
+                <h5 class="fw-bold mb-0">
+
+                    <i class="bi bi-info-circle me-2"></i>
+
+                    RFQ Information
+
+                </h5>
+
+                {{#if rfq.canEdit}}
+
+                <a href="/rfqs/edit/{{rfq.rfq_id}}"
+                   hx-get="/rfqs/edit/{{rfq.rfq_id}}"
+                   hx-target="#main"
+                   class="btn btn-outline-primary btn-sm">
+
+                    <i class="bi bi-pencil-square me-1"></i>
+
+                    Edit RFQ
+
+                </a>
+
+                {{/if}}
+
+            </div>
+
+
+            <div class="row g-4">
+
+                <div class="col-md-6">
+
+                    <label class="text-muted small">
+                        RFQ ID
+                    </label>
+
+                    <div class="fw-semibold">
+                        {{rfq.rfq_id}}
+                    </div>
+
+                </div>
+
+
+                <div class="col-md-6">
+
+                    <label class="text-muted small">
+                        Project
+                    </label>
+
+                    <div class="fw-semibold">
+                        {{rfq.project_name}}
+                    </div>
+
+                    <div class="small text-muted">
+                        {{rfq.project_id}}
+                    </div>
+
+                </div>
+
+
+                <div class="col-md-6">
+
+                    <label class="text-muted small">
+                        Created By
+                    </label>
+
+                    <div class="fw-semibold">
+                        {{rfq.created_by_name}}
+                    </div>
+
+                    <div class="small text-muted">
+                        {{rfq.created_by}}
+                    </div>
+
+                </div>
+
+
+                <div class="col-md-6">
+
+                    <label class="text-muted small">
+                        Quotation Deadline
+                    </label>
+
+                    <div class="fw-semibold">
+                        {{rfq.deadline}}
+                    </div>
+
+                </div>
+
+
+                <div class="col-md-6">
+
+                    <label class="text-muted small">
+                        Created At
+                    </label>
+
+                    <div class="fw-semibold">
+                        {{rfq.created_at}}
+                    </div>
+
+                </div>
+
+
+                <div class="col-md-6">
+
+                    <label class="text-muted small">
+                        Current Status
+                    </label>
+
+                    <div class="fw-semibold text-capitalize">
+                        {{rfq.status}}
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- ===================================== -->
+    <!-- REQUESTED MATERIALS -->
+    <!-- ===================================== -->
+
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+
+        <div class="card-body p-4">
+
+            <h5 class="fw-bold mb-2">
+
+                <i class="bi bi-box-seam me-2"></i>
+
+                Requested Materials
+
+            </h5>
+
+            <p class="text-muted mb-4">
+
+                List of materials and quantities
+                requested in this RFQ.
+
+            </p>
+
+
+            <div class="table-responsive">
+
+                <table class="table table-hover align-middle">
+
+                    <thead class="table-light">
+
+                        <tr>
+
+                            <th>Material ID</th>
+
+                            <th>Material Name</th>
+
+                            <th>Category</th>
+
+                            <th>Specification</th>
+
+                            <th>Quantity</th>
+
+                            <th>Unit</th>
+
+                            <th>Required Date</th>
+
+                        </tr>
+
+                    </thead>
+
+
+                    <tbody>
+
+                        {{#each items}}
+
+                        <tr>
+
+                            <td class="fw-semibold">
+                                {{material_id}}
+                            </td>
+
+                            <td>
+                                {{material_name}}
+                            </td>
+
+                            <td>
+
+                                {{#if category}}
+
+                                    {{category}}
+
+                                {{else}}
+
+                                    <span class="text-muted">
+                                        N/A
+                                    </span>
+
+                                {{/if}}
+
+                            </td>
+
+                            <td>
+
+                                {{#if specification}}
+
+                                    {{specification}}
+
+                                {{else}}
+
+                                    <span class="text-muted">
+                                        N/A
+                                    </span>
+
+                                {{/if}}
+
+                            </td>
+
+                            <td class="fw-semibold">
+                                {{quantity}}
+                            </td>
+
+                            <td>
+                                {{unit}}
+                            </td>
+
+                            <td>
+
+                                {{#if required_date}}
+
+                                    {{required_date}}
+
+                                {{else}}
+
+                                    <span class="text-muted">
+                                        Not specified
+                                    </span>
+
+                                {{/if}}
+
+                            </td>
+
+                        </tr>
+
+                        {{else}}
+
+                        <tr>
+
+                            <td colspan="7"
+                                class="text-center
+                                       text-muted py-4">
+
+                                No materials found.
+
+                            </td>
+
+                        </tr>
+
+                        {{/each}}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- ===================================== -->
+    <!-- RECOMMENDED SUPPLIERS -->
+    <!-- ONLY AVAILABLE FOR DRAFT RFQs -->
+    <!-- ===================================== -->
+
+    {{#if rfq.isDraft}}
+
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+
+        <div class="card-body p-4">
+
+            <h5 class="fw-bold mb-2">
+
+                <i class="bi bi-person-check me-2"></i>
+
+                Recommended Suppliers
+
+            </h5>
+
+            <p class="text-muted mb-4">
+
+                Suppliers are automatically matched
+                based on the materials requested
+                in this RFQ.
+
+                Select one or more suppliers to
+                invite them to submit quotations.
+
+            </p>
+
+
+            <!-- MATCHING SUMMARY -->
+
+            <div class="row g-3 mb-4">
+
+                <div class="col-md-4">
+
+                    <div class="border rounded-3 p-3 h-100">
+
+                        <div class="small text-muted mb-2">
+
+                            Matching Suppliers
+
+                        </div>
+
+                        <h3 class="fw-bold text-primary mb-0">
+
+                            {{matchingSupplierCount}}
+
+                        </h3>
+
+                    </div>
+
+                </div>
+
+
+                <div class="col-md-4">
+
+                    <div class="border rounded-3 p-3 h-100">
+
+                        <div class="small text-muted mb-2">
+
+                            Full Match
+
+                        </div>
+
+                        <h3 class="fw-bold text-success mb-0">
+
+                            {{fullMatchCount}}
+
+                        </h3>
+
+                    </div>
+
+                </div>
+
+
+                <div class="col-md-4">
+
+                    <div class="border rounded-3 p-3 h-100">
+
+                        <div class="small text-muted mb-2">
+
+                            Partial Match
+
+                        </div>
+
+                        <h3 class="fw-bold text-warning mb-0">
+
+                            {{partialMatchCount}}
+
+                        </h3>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            {{#if hasMatchingSuppliers}}
+
+            <!-- SUPPLIER SELECTION FORM -->
+
+            <form id="sendRFQForm"
+                  method="post"
+                  action="/rfqs/send/{{rfq.rfq_id}}"
+                  hx-post="/rfqs/send/{{rfq.rfq_id}}"
+                  hx-target="#main"
+                  hx-disabled-elt="#sendRFQButton"
+                  hx-confirm="Are you sure you want to send this RFQ to the selected suppliers? Once sent, this RFQ cannot be edited or deleted.">
+
+
+                <!-- SELECT ALL -->
+
+                <div class="d-flex flex-wrap
+                            justify-content-between
+                            align-items-center
+                            bg-light border rounded-3
+                            p-3 mb-3 gap-2">
+
+                    <div class="form-check mb-0">
+
+                        <input type="checkbox"
+                               class="form-check-input"
+                               id="selectAllSuppliers">
+
+                        <label class="form-check-label fw-semibold"
+                               for="selectAllSuppliers">
+
+                            Select All Suppliers
+
+                        </label>
+
+                    </div>
+
+                    <span class="text-muted small">
+
+                        {{matchingSupplierCount}}
+                        matching supplier(s)
+
+                    </span>
+
+                </div>
+
+
+                <!-- SUPPLIER CARDS -->
+
+                {{#each matchingSuppliers}}
+
+                <div class="card supplier-selection-card
+                            border rounded-3 mb-3">
+
+                    <div class="card-body p-3">
+
+                        <!-- SUPPLIER HEADER -->
+
+                        <div class="d-flex flex-wrap
+                                    justify-content-between
+                                    align-items-start
+                                    gap-3 mb-3">
+
+                            <div class="d-flex
+                                        align-items-start gap-3">
+
+                                <div class="form-check mt-1">
+
+                                    <input type="checkbox"
+                                           class="form-check-input
+                                                  supplier-checkbox"
+                                           name="supplier_id[]"
+                                           value="{{supplier_id}}"
+                                           id="supplier-{{supplier_id}}">
+
+                                </div>
+
+                                <div>
+
+                                    <label
+                                        class="fw-bold fs-5"
+                                        for="supplier-{{supplier_id}}">
+
+                                        {{company_name}}
+
+                                    </label>
+
+                                    <div class="small text-muted">
+
+                                        Supplier ID:
+                                        {{supplier_id}}
+
+                                    </div>
+
+                                </div>
+
+                            </div>
+
+
+                            <!-- MATCH STATUS -->
+
+                            <div class="text-end">
+
+                                {{#if fullMatch}}
+
+                                <span class="badge bg-success">
+
+                                    <i class="bi bi-check-circle me-1">
+                                    </i>
+
+                                    Full Match
+
+                                </span>
+
+                                {{else}}
+
+                                <span class="badge bg-warning text-dark">
+
+                                    Partial Match
+
+                                </span>
+
+                                {{/if}}
+
+                                <div class="small text-muted mt-2">
+
+                                    {{matchedCount}} /
+                                    {{totalMaterials}}
+                                    materials matched
+
+                                </div>
+
+                            </div>
+
+                        </div>
+
+
+                        <!-- MATCHING PROGRESS -->
+
+                        <div class="d-flex
+                                    justify-content-between
+                                    small mb-1">
+
+                            <span class="text-muted">
+
+                                Material Matching
+
+                            </span>
+
+                            <span class="fw-semibold">
+
+                                {{matchPercentage}}%
+
+                            </span>
+
+                        </div>
+
+                        <div class="progress mb-3"
+                             style="height: 8px;">
+
+                            <div class="progress-bar
+                                {{#if fullMatch}}
+                                    bg-success
+                                {{else}}
+                                    bg-warning
+                                {{/if}}"
+                                role="progressbar"
+                                style="width: {{matchPercentage}}%;"
+                                aria-valuenow="{{matchPercentage}}"
+                                aria-valuemin="0"
+                                aria-valuemax="100">
+
+                            </div>
+
+                        </div>
+
+
+                        <!-- STOCK SUMMARY -->
+
+                        <div class="d-flex flex-wrap
+                                    gap-3 mb-3 small">
+
+                            <span class="text-success">
+
+                                <i class="bi bi-check-circle me-1">
+                                </i>
+
+                                {{inStockCount}} in stock
+
+                            </span>
+
+                            {{#if hasOutOfStock}}
+
+                            <span class="text-danger">
+
+                                <i class="bi bi-exclamation-circle me-1">
+                                </i>
+
+                                {{outOfStockCount}} out of stock
+
+                            </span>
+
+                            {{/if}}
+
+                        </div>
+
+
+                        <!-- MATCHED MATERIALS TABLE -->
+
+                        <div class="table-responsive">
+
+                            <table class="table table-sm
+                                          table-bordered
+                                          align-middle mb-0">
+
+                                <thead class="table-light">
+
+                                    <tr>
+
+                                        <th>Material ID</th>
+
+                                        <th>Material Name</th>
+
+                                        <th>Unit</th>
+
+                                        <th>Unit Price</th>
+
+                                        <th>Stock Availability</th>
+
+                                    </tr>
+
+                                </thead>
+
+                                <tbody>
+
+                                    {{#each materials}}
+
+                                    <tr>
+
+                                        <td>
+                                            {{material_id}}
+                                        </td>
+
+                                        <td>
+                                            {{material_name}}
+                                        </td>
+
+                                        <td>
+                                            {{unit}}
+                                        </td>
+
+                                        <td class="fw-semibold">
+
+                                            {{unit_price}}
+
+                                        </td>
+
+                                        <td>
+
+                                            {{#if inStock}}
+
+                                            <span class="badge bg-success">
+
+                                                In Stock
+
+                                            </span>
+
+                                            {{else}}
+
+                                            <span class="badge bg-danger">
+
+                                                Out of Stock
+
+                                            </span>
+
+                                            {{/if}}
+
+                                        </td>
+
+                                    </tr>
+
+                                    {{/each}}
+
+                                </tbody>
+
+                            </table>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+                {{/each}}
+
+
+                <!-- PRICE AND STOCK INFORMATION -->
+
+                <div class="alert alert-light border
+                            rounded-3 mt-4">
+
+                    <i class="bi bi-info-circle me-2"></i>
+
+                    <strong>Note:</strong>
+
+                    Unit prices are reference prices
+                    registered by suppliers.
+
+                    Final prices will be determined
+                    through submitted quotations.
+
+                    Stock availability does not guarantee
+                    that the full requested quantity
+                    is available.
+
+                </div>
+
+
+                <!-- WARNING BEFORE SENDING -->
+
+                <div class="alert alert-warning rounded-3">
+
+                    <i class="bi bi-exclamation-triangle me-2">
+                    </i>
+
+                    <strong>Important:</strong>
+
+                    Once this RFQ is sent, its status
+                    will change from Draft to Open.
+
+                    The RFQ information and requested
+                    materials can no longer be edited
+                    or deleted.
+
+                </div>
+
+
+                <!-- SEND RFQ ACTION -->
+
+                <div class="d-flex flex-wrap
+                            justify-content-between
+                            align-items-center gap-3
+                            border-top pt-3 mt-4">
+
+                    <div>
+
+                        <span id="selectedSupplierCount"
+                              class="fw-bold text-primary">
+
+                            0
+
+                        </span>
+
+                        <span class="fw-semibold">
+
+                            supplier(s) selected
+
+                        </span>
+
+                        <div class="small text-muted mt-1">
+
+                            Select at least one supplier
+                            to send this RFQ.
+
+                        </div>
+
+                    </div>
+
+                    {{#if rfq.canSend}}
+
+                    <button type="submit"
+                            id="sendRFQButton"
+                            class="btn btn-primary px-4"
+                            disabled>
+
+                        <i class="bi bi-send me-2"></i>
+
+                        Send RFQ
+
+                    </button>
+
+                    {{/if}}
+
+                </div>
+
+
+                <!-- SERVER ERROR MESSAGE -->
+
+                <div id="sendRFQError"
+                     class="alert alert-danger mt-3 d-none"
+                     role="alert">
+
+                </div>
+
+            </form>
+
+            {{else}}
+
+
+            <!-- NO MATCHING SUPPLIERS -->
+
+            <div class="text-center border rounded-3 py-5">
+
+                <i class="bi bi-search
+                          fs-1 text-muted d-block mb-3">
+
+                </i>
+
+                <h5 class="fw-bold">
+
+                    No Matching Suppliers Found
+
+                </h5>
+
+                <p class="text-muted mb-3">
+
+                    No suppliers currently have
+                    registered materials matching
+                    this RFQ.
+
+                </p>
+
+                <a href="/supplier_materials/"
+                   hx-get="/supplier_materials/"
+                   hx-target="#main"
+                   class="btn btn-outline-primary">
+
+                    <i class="bi bi-box-seam me-2"></i>
+
+                    View Supplier Materials
+
+                </a>
+
+            </div>
+
+            {{/if}}
+
+        </div>
+
+    </div>
+
+    {{/if}}
+
+
+    <!-- ===================================== -->
+    <!-- INVITED SUPPLIERS -->
+    <!-- ===================================== -->
+
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+
+        <div class="card-body p-4">
+
+            <h5 class="fw-bold mb-2">
+
+                <i class="bi bi-people me-2"></i>
+
+                Invited Suppliers
+
+            </h5>
+
+            <p class="text-muted mb-4">
+
+                Suppliers invited to submit
+                quotations for this RFQ.
+
+            </p>
+
+
+            <div class="table-responsive">
+
+                <table class="table table-hover align-middle">
+
+                    <thead class="table-light">
+
+                        <tr>
+
+                            <th>Supplier ID</th>
+
+                            <th>Company Name</th>
+
+                            <th>Invitation Status</th>
+
+                            <th>Invited At</th>
+
+                        </tr>
+
+                    </thead>
+
+
+                    <tbody>
+
+                        {{#each suppliers}}
+
+                        <tr>
+
+                            <td class="fw-semibold">
+
+                                {{supplier_id}}
+
+                            </td>
+
+                            <td>
+
+                                {{company_name}}
+
+                            </td>
+
+                            <td>
+
+                                {{#if isInvited}}
+
+                                <span class="badge bg-primary">
+
+                                    Invited
+
+                                </span>
+
+                                {{else}}
+
+                                    {{#if isResponded}}
+
+                                    <span class="badge bg-success">
+
+                                        Responded
+
+                                    </span>
+
+                                    {{else}}
+
+                                        {{#if isDeclined}}
+
+                                        <span class="badge bg-danger">
+
+                                            Declined
+
+                                        </span>
+
+                                        {{else}}
+
+                                        <span class="badge bg-secondary
+                                                     text-capitalize">
+
+                                            {{status}}
+
+                                        </span>
+
+                                        {{/if}}
+
+                                    {{/if}}
+
+                                {{/if}}
+
+                            </td>
+
+                            <td>
+
+                                {{invited_at}}
+
+                            </td>
+
+                        </tr>
+
+                        {{else}}
+
+                        <tr>
+
+                            <td colspan="4"
+                                class="text-center text-muted py-4">
+
+                                <i class="bi bi-people
+                                          fs-3 d-block mb-2">
+
+                                </i>
+
+                                No suppliers have been invited yet.
+
+                            </td>
+
+                        </tr>
+
+                        {{/each}}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- ===================================== -->
+    <!-- BOTTOM ACTIONS -->
+    <!-- ===================================== -->
+
+    <div class="d-flex flex-wrap gap-2 mb-4">
+
+        <a href="/rfqs/"
+           hx-get="/rfqs/"
+           hx-target="#main"
+           class="btn btn-outline-secondary">
+
+            <i class="bi bi-arrow-left me-2"></i>
+
+            Back to RFQ List
+
+        </a>
+
+        {{#if rfq.canEdit}}
+
+        <a href="/rfqs/edit/{{rfq.rfq_id}}"
+           hx-get="/rfqs/edit/{{rfq.rfq_id}}"
+           hx-target="#main"
+           class="btn btn-primary">
+
+            <i class="bi bi-pencil-square me-2"></i>
+
+            Edit RFQ
+
+        </a>
+
+        {{/if}}
+
+    </div>
+
+</div>
+
+
+<!-- ===================================== -->
+<!-- SUPPLIER SELECTION JAVASCRIPT -->
+<!-- ===================================== -->
+
+<script>
+
+(function () {
+
+    const form = document.getElementById(
+        'sendRFQForm'
+    );
+
+    // Do not initialize if the RFQ is not a draft
+    // or no matching suppliers are available.
+
+    if (!form) {
+        return;
+    }
+
+    const selectAll = form.querySelector(
+        '#selectAllSuppliers'
+    );
+
+    const supplierCheckboxes = Array.from(
+        form.querySelectorAll('.supplier-checkbox')
+    );
+
+    const selectedCount = form.querySelector(
+        '#selectedSupplierCount'
+    );
+
+    const sendButton = form.querySelector(
+        '#sendRFQButton'
+    );
+
+    const errorBox = form.querySelector(
+        '#sendRFQError'
+    );
+
+    let isSending = false;
+
+
+    // =====================================
+    // UPDATE SUPPLIER SELECTION
+    // =====================================
+
+    function updateSelection() {
+
+        const checkedSuppliers =
+            supplierCheckboxes.filter(
+                checkbox => checkbox.checked
+            );
+
+        const count = checkedSuppliers.length;
+
+        // Update selected supplier count
+
+        selectedCount.textContent = count;
+
+
+        // Enable or disable Send RFQ button
+
+        if (sendButton) {
+
+            sendButton.disabled =
+                count === 0 || isSending;
+        }
+
+
+        // Update Select All checkbox
+
+        selectAll.checked =
+
+            supplierCheckboxes.length > 0 &&
+
+            count === supplierCheckboxes.length;
+
+
+        // Show partially selected state
+
+        selectAll.indeterminate =
+
+            count > 0 &&
+
+            count < supplierCheckboxes.length;
+
+
+        // Highlight selected supplier cards
+
+        supplierCheckboxes.forEach(checkbox => {
+
+            const card = checkbox.closest(
+                '.supplier-selection-card'
+            );
+
+            if (!card) {
+                return;
+            }
+
+            if (checkbox.checked) {
+
+                card.classList.add(
+                    'border-primary',
+                    'shadow-sm'
+                );
+
+            } else {
+
+                card.classList.remove(
+                    'border-primary',
+                    'shadow-sm'
+                );
+            }
+        });
+    }
+
+
+    // =====================================
+    // SELECT ALL SUPPLIERS
+    // =====================================
+
+    selectAll.addEventListener(
+        'change',
+        function () {
+
+            supplierCheckboxes.forEach(checkbox => {
+
+                checkbox.checked = selectAll.checked;
+            });
+
+            updateSelection();
+        }
+    );
+
+
+    // =====================================
+    // SELECT INDIVIDUAL SUPPLIERS
+    // =====================================
+
+    supplierCheckboxes.forEach(checkbox => {
+
+        checkbox.addEventListener(
+            'change',
+            updateSelection
+        );
+    });
+
+
+    // =====================================
+    // VALIDATE FORM SUBMISSION
+    // =====================================
+
+    form.addEventListener(
+        'submit',
+        function (event) {
+
+            const count = supplierCheckboxes.filter(
+                checkbox => checkbox.checked
+            ).length;
+
+            if (count === 0 || isSending) {
+
+                event.preventDefault();
+
+                event.stopImmediatePropagation();
+
+                if (count === 0) {
+
+                    errorBox.textContent =
+                        'Please select at least one supplier.';
+
+                    errorBox.classList.remove('d-none');
+                }
+
+                return;
+            }
+
+            // Fallback confirmation if HTMX is unavailable
+
+            if (!window.htmx) {
+
+                const confirmed = window.confirm(
+
+                    'Are you sure you want to send this RFQ? ' +
+
+                    'Once sent, it cannot be edited or deleted.'
+                );
+
+                if (!confirmed) {
+
+                    event.preventDefault();
+                }
+            }
+        },
+        true
+    );
+
+
+    // =====================================
+    // BEFORE SENDING RFQ
+    // =====================================
+
+    form.addEventListener(
+        'htmx:beforeRequest',
+        function (event) {
+
+            if (event.detail.elt !== form) {
+                return;
+            }
+
+            const count = supplierCheckboxes.filter(
+                checkbox => checkbox.checked
+            ).length;
+
+            if (count === 0 || isSending) {
+
+                event.preventDefault();
+
+                return;
+            }
+
+            isSending = true;
+
+            errorBox.classList.add('d-none');
+
+            errorBox.textContent = '';
+
+            if (sendButton) {
+
+                sendButton.disabled = true;
+
+                sendButton.innerHTML =
+
+                    '<span class="spinner-border ' +
+
+                    'spinner-border-sm me-2" ' +
+
+                    'role="status"></span>' +
+
+                    'Sending RFQ...';
+            }
+        }
+    );
+
+
+    // =====================================
+    // HANDLE SERVER RESPONSE ERRORS
+    // =====================================
+
+    form.addEventListener(
+        'htmx:responseError',
+        function (event) {
+
+            if (event.detail.elt !== form) {
+                return;
+            }
+
+            const xhr = event.detail.xhr;
+
+            errorBox.textContent =
+
+                xhr.responseText ||
+
+                'Unable to send RFQ. Please try again.';
+
+            errorBox.classList.remove('d-none');
+        }
+    );
+
+
+    // =====================================
+    // HANDLE NETWORK ERRORS
+    // =====================================
+
+    form.addEventListener(
+        'htmx:sendError',
+        function () {
+
+            errorBox.textContent =
+
+                'Unable to connect to the server. ' +
+
+                'Please check your connection and try again.';
+
+            errorBox.classList.remove('d-none');
+        }
+    );
+
+
+    // =====================================
+    // AFTER REQUEST
+    // =====================================
+
+    form.addEventListener(
+        'htmx:afterRequest',
+        function (event) {
+
+            if (event.detail.elt !== form) {
+                return;
+            }
+
+            isSending = false;
+
+            if (sendButton) {
+
+                sendButton.innerHTML =
+
+                    '<i class="bi bi-send me-2"></i>' +
+
+                    'Send RFQ';
+            }
+
+            updateSelection();
+        }
+    );
+
+
+    // =====================================
+    // INITIALIZE SELECTION
+    // =====================================
+
+    updateSelection();
+
+})();
+
+</script>
