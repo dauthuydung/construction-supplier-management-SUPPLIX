@@ -202,8 +202,7 @@ app.use((req, res, next) => {
     // Allow Supplier Materials for RBAC testing.
 
     if (
-        req.path === '/supplier_materials' ||
-        req.path.startsWith('/supplier_materials/')
+        ['/supplier_materials', '/suppliers', '/materials'].some(p => req.path === p || req.path.startsWith(p + '/'))
     ) {
 
         return next();

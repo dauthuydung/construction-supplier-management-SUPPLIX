@@ -14,6 +14,7 @@
             <form action="/suppliers/edit/{{supplier.supplier_id}}"
                   method="POST"
                   hx-boost="false">
+                <input type="hidden" name="_csrf" value="{{@root.csrfToken}}">
 
                 <div class="mb-3">
                     <label class="form-label">Supplier ID</label>
@@ -68,7 +69,7 @@
                     </div>
                 </div>
 
-                <div class="mb-4">
+                {{#if isGC}}<div class="mb-4">
                     <label class="form-label">Verification Status</label>
 
                     <select name="is_verified"
@@ -81,7 +82,7 @@
                             <option value="1">Verified</option>
                         {{/if}}
                     </select>
-                </div>
+                </div>{{/if}}
 
                 <div class="d-flex gap-2">
                     <button type="submit"

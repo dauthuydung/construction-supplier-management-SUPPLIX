@@ -13,6 +13,7 @@
 
             <form action="/suppliers/add" method="POST"
                   hx-boost="false">
+                <input type="hidden" name="_csrf" value="{{@root.csrfToken}}">
 
                 <div class="mb-3">
                     <label class="form-label">Company Name *</label>
