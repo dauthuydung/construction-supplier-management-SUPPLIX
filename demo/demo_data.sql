@@ -16,8 +16,10 @@
 -- Login accounts (passwords are shared by the team, only bcrypt hashes here):
 --   gc.test@example.com        GC        owns project P101
 --   supplier.test@example.com  Supplier  linked to Horizon Masonry (41362204)
+--                                        only if not linked to a supplier yet
 --   pm.test@example.com        PM        member of project P101
--- Existing accounts with these emails are reused, not overwritten.
+-- Existing accounts with these emails are reused, not overwritten,
+-- and an existing supplier link is never changed.
 --
 -- Re-runnable: the first section removes only the demo records.
 -- Run: mysql SUPPLIX_A3_SUBMISSION < demo/demo_data.sql
@@ -50,16 +52,51 @@ SET @pm  = (SELECT user_id FROM `User` WHERE email = 'pm.test@example.com');
 
 -- ---------------------------------------------------------------------
 -- 0. REMOVE PREVIOUS DEMO RECORDS (children first)
+-- Everything that belongs to project P101 is removed, including the
+-- quotations, POs and deliveries created while rehearsing the demo.
 -- ---------------------------------------------------------------------
 
-DELETE FROM Delivery       WHERE po_id IN ('PO_D01', 'PO_D02');
-DELETE FROM PO_Item        WHERE po_id IN ('PO_D01', 'PO_D02');
-DELETE FROM PurchaseOrder  WHERE po_id IN ('PO_D01', 'PO_D02');
-DELETE FROM Quotation_Item WHERE quotation_id LIKE 'QT_D0%';
-DELETE FROM Quotation      WHERE quotation_id LIKE 'QT_D0%';
-DELETE FROM RFQ_Supplier   WHERE rfq_id LIKE 'RFQ_D0%';
-DELETE FROM RFQ_Item       WHERE rfq_id LIKE 'RFQ_D0%';
-DELETE FROM RFQ            WHERE rfq_id LIKE 'RFQ_D0%';
+DELETE d FROM Delivery d
+JOIN PurchaseOrder po ON po.po_id = d.po_id
+JOIN Quotation q      ON q.quotation_id = po.quotation_id
+JOIN RFQ r            ON r.rfq_id = q.rfq_id
+WHERE r.project_id = 'P101';
+
+DELETE doc FROM Document doc
+LEFT JOIN PurchaseOrder po ON po.po_id = doc.po_id
+LEFT JOIN Quotation q      ON q.quotation_id = po.quotation_id
+LEFT JOIN RFQ r            ON r.rfq_id = q.rfq_id
+WHERE doc.project_id = 'P101' OR r.project_id = 'P101';
+
+DELETE poi FROM PO_Item poi
+JOIN PurchaseOrder po ON po.po_id = poi.po_id
+JOIN Quotation q      ON q.quotation_id = po.quotation_id
+JOIN RFQ r            ON r.rfq_id = q.rfq_id
+WHERE r.project_id = 'P101';
+
+DELETE po FROM PurchaseOrder po
+JOIN Quotation q ON q.quotation_id = po.quotation_id
+JOIN RFQ r       ON r.rfq_id = q.rfq_id
+WHERE r.project_id = 'P101';
+
+DELETE qi FROM Quotation_Item qi
+JOIN Quotation q ON q.quotation_id = qi.quotation_id
+JOIN RFQ r       ON r.rfq_id = q.rfq_id
+WHERE r.project_id = 'P101';
+
+DELETE q FROM Quotation q
+JOIN RFQ r ON r.rfq_id = q.rfq_id
+WHERE r.project_id = 'P101';
+
+DELETE rs FROM RFQ_Supplier rs
+JOIN RFQ r ON r.rfq_id = rs.rfq_id
+WHERE r.project_id = 'P101';
+
+DELETE ri FROM RFQ_Item ri
+JOIN RFQ r ON r.rfq_id = ri.rfq_id
+WHERE r.project_id = 'P101';
+
+DELETE FROM RFQ WHERE project_id = 'P101';
 DELETE FROM SupplierMaterial
 WHERE (supplier_id, material_id) IN (
     ('08184297','70993218'), ('08184297','65181648'), ('08184297','89788677'), ('08184297','46843172'),
@@ -84,9 +121,15 @@ VALUES ('P101', @gc, 'Riverside Avenue Drainage & Sidewalk Upgrade',
 
 INSERT INTO ProjectMember (project_id, user_id) VALUES ('P101', @pm);
 
--- The supplier test account represents Horizon Masonry
-UPDATE Supplier SET user_id = NULL WHERE user_id = @sup AND supplier_id <> '41362204';
-UPDATE Supplier SET user_id = @sup WHERE supplier_id = '41362204';
+-- The supplier test account represents Horizon Masonry, but only when the
+-- account is not linked to a supplier yet: an existing link is kept as it is.
+UPDATE Supplier
+SET user_id = @sup
+WHERE supplier_id = '41362204'
+  AND user_id IS NULL
+  AND NOT EXISTS (
+      SELECT 1 FROM (SELECT supplier_id FROM Supplier WHERE user_id = @sup) AS linked
+  );
 
 -- ---------------------------------------------------------------------
 -- 2. SUPPLIER CATALOGUES (story a: suppliers post what they can provide)
