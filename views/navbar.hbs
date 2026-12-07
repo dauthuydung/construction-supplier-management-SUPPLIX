@@ -32,24 +32,21 @@
         Supplier Materials
     </a>
 
-    <a class="nav-link" href="/rfqs/">
-        <i class="bi bi-file-earmark-text-fill"></i>
-        RFQs
-    </a>
-
-    <a class="nav-link" href="/quotations/">
+<a class="nav-link" href="/rfqs/"><i class="bi bi-file-earmark-text-fill"></i> RFQs</a>
+<a class="nav-link" href="/purchase_orders/"><i class="bi bi-cart-check-fill"></i> Purchase Orders</a>
+<a class="nav-link" href="/quotations/">
         <i class="bi bi-receipt"></i>
         Quotations
     </a>
 
-    <a class="nav-link" href="/purchase_orders/">
-        <i class="bi bi-cart-check-fill"></i>
-        Purchase Orders
-    </a>
-
-    <a class="nav-link" href="/deliveries/">
+<a class="nav-link" href="/deliveries/">
         <i class="bi bi-truck"></i>
         Deliveries
     </a>
 
 </nav>
+<div class="text-white mt-3">Role: {{currentUser.role}}</div>
+<form action="/logout" method="POST" hx-boost="false" class="mt-3">
+    <input type="hidden" name="_csrf" value="{{csrfToken}}">
+    <button type="submit" class="btn btn-outline-light">Logout</button>
+</form>

@@ -53,6 +53,7 @@
                                     <button type="button"
                                             class="btn btn-sm btn-success"
                                             hx-post="/quotations/accept/{{quotation_id}}"
+                  hx-headers=\'{"X-CSRF-Token": "{{@root.csrfToken}}"}\'
                                             hx-target="#main"
                                             hx-confirm="Accept {{company_name}} ({{quotation_id}})? All other quotations for this RFQ will be rejected and the RFQ will be closed.">
                                         <i class="bi bi-check2-circle me-1"></i>Accept
@@ -61,12 +62,12 @@
                                 {{/if}}
                                 {{#if canCreatePo}}
                                 <div class="mt-2">
-                                    <a href="/purchase_orders/add?quotation_id={{quotation_id}}"
+                                    {{#if @root.isGC}}<a href="/purchase_orders/add?quotation_id={{quotation_id}}"
                                        hx-get="/purchase_orders/add?quotation_id={{quotation_id}}"
                                        hx-target="#main"
                                        class="btn btn-sm btn-primary">
                                         <i class="bi bi-cart-plus me-1"></i>Create PO
-                                    </a>
+                                    </a>{{/if}}
                                 </div>
                                 {{/if}}
                             </th>

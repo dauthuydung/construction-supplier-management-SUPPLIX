@@ -8,12 +8,12 @@
             </p>
         </div>
         <div class="d-flex flex-wrap gap-2">
-            <a href="/purchase_orders/edit/{{po.po_id}}"
+            {{#unless @root.isPM}}<a href="/purchase_orders/edit/{{po.po_id}}"
                hx-get="/purchase_orders/edit/{{po.po_id}}"
                hx-target="#main"
                class="btn btn-outline-primary">
                 <i class="bi bi-pencil-square me-1"></i>Update Status
-            </a>
+            </a>{{/unless}}
             <a href="/purchase_orders/"
                hx-get="/purchase_orders/"
                hx-target="#main"
@@ -91,20 +91,20 @@
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <h5 class="fw-bold mb-0"><i class="bi bi-truck me-2"></i>Delivery</h5>
                 {{#if delivery}}
-                <a href="/deliveries/edit/{{delivery.delivery_id}}"
+                {{#if @root.isSupplier}}<a href="/deliveries/edit/{{delivery.delivery_id}}"
                    hx-get="/deliveries/edit/{{delivery.delivery_id}}"
                    hx-target="#main"
                    class="btn btn-sm btn-outline-primary">
                     <i class="bi bi-pencil-square me-1"></i>Update Delivery
-                </a>
+                </a>{{/if}}
                 {{/if}}
                 {{#if canCreateDelivery}}
-                <a href="/deliveries/add?po_id={{po.po_id}}"
+                {{#if @root.isSupplier}}<a href="/deliveries/add?po_id={{po.po_id}}"
                    hx-get="/deliveries/add?po_id={{po.po_id}}"
                    hx-target="#main"
                    class="btn btn-sm btn-primary">
                     <i class="bi bi-truck me-1"></i>Create Delivery
-                </a>
+                </a>{{/if}}
                 {{/if}}
             </div>
 

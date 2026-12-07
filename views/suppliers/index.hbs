@@ -8,12 +8,14 @@
                 View and manage construction material suppliers.
             </p>
         </div>
-            <a href="/suppliers/add"
+            {{#if isGC}}
+<a href="/suppliers/add"
        class="btn btn-primary"
        hx-boost="false">
         <i class="bi bi-plus-circle"></i>
         Add Supplier
     </a>
+{{/if}}
     </div>
 
     <div class="card border-0 shadow-sm rounded-4">
@@ -84,17 +86,27 @@
 <td>
     <div class="d-flex gap-2">
 
-        <a href="/suppliers/edit/{{supplier_id}}"
+        {{#if @root.isGC}}
+<a href="/suppliers/edit/{{supplier_id}}"
            hx-boost="false"
            class="btn btn-sm btn-outline-primary">
             <i class="bi bi-pencil-square"></i>
             Edit
         </a>
+{{else}}
+{{#if @root.isSupplier}}<a href="/suppliers/edit/{{supplier_id}}"
+           hx-boost="false"
+           class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-pencil-square"></i>
+            Edit
+        </a>{{/if}}
+{{/if}}
 
-        <form action="/suppliers/delete/{{supplier_id}}"
+        {{#if @root.isGC}}<form action="/suppliers/delete/{{supplier_id}}"
               method="POST"
               hx-boost="false"
               onsubmit="return confirm('Are you sure you want to delete this supplier?');">
+<input type="hidden" name="_csrf" value="{{@root.csrfToken}}">
 
             <button type="submit"
                     class="btn btn-sm btn-outline-danger">
@@ -102,7 +114,7 @@
                 Delete
             </button>
 
-        </form>
+        </form>{{/if}}
 
     </div>
 </td>

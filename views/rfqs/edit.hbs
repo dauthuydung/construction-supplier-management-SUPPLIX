@@ -46,6 +46,7 @@
 
             <form id="edit-rfq-form"
                   hx-post="/rfqs/edit/{{rfq.rfq_id}}"
+                  hx-headers=\'{"X-CSRF-Token": "{{@root.csrfToken}}"}\'
                   hx-target="#main"
                   hx-swap="innerHTML"
                   hx-on::before-request="validateEditRFQ(event)">

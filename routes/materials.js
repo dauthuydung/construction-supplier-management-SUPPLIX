@@ -1,6 +1,9 @@
 
 const express = require('express');
 const router = express.Router();
+const { requireRole } = require('../middleware/auth');
+router.use(requireRole('GC', 'Supplier', 'PM'));
+const gcOnly = requireRole('GC');
 
 // Database connection from app.js
 router.connection = null;
@@ -62,7 +65,7 @@ router.get('/', (req, res) => {
 // ADD MATERIAL - DISPLAY FORM
 // =====================================
 
-router.get('/add', (req, res) => {
+router.get('/add', gcOnly, (req, res) => {
     res.render('materials/add', {
         layout: false
     });
@@ -72,7 +75,7 @@ router.get('/add', (req, res) => {
 // ADD MATERIAL - SAVE TO MYSQL
 // =====================================
 
-router.post('/add', (req, res) => {
+router.post('/add', gcOnly, (req, res) => {
 
     const material_id = (req.body.material_id || '').trim();
     const name = (req.body.name || '').trim();
@@ -135,7 +138,7 @@ router.post('/add', (req, res) => {
 // EDIT MATERIAL - DISPLAY FORM
 // =====================================
 
-router.get('/edit/:id', (req, res) => {
+router.get('/edit/:id', gcOnly, (req, res) => {
 
     const materialId = req.params.id;
 
@@ -167,7 +170,7 @@ router.get('/edit/:id', (req, res) => {
 // EDIT MATERIAL - UPDATE MYSQL
 // =====================================
 
-router.post('/edit/:id', (req, res) => {
+router.post('/edit/:id', gcOnly, (req, res) => {
 
     const materialId = req.params.id;
     const name = (req.body.name || '').trim();
@@ -227,7 +230,7 @@ router.post('/edit/:id', (req, res) => {
 // DELETE MATERIAL
 // =====================================
 
-router.post('/delete/:id', (req, res) => {
+router.post('/delete/:id', gcOnly, (req, res) => {
 
     const materialId = req.params.id;
 

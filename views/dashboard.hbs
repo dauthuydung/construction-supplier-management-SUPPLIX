@@ -1,7 +1,7 @@
             <div class="mb-4">
-                <h3 class="fw-bold">Welcome to SUPPLIX</h3>
+                <h3 class="fw-bold">Welcome to SUPPLIX, {{currentUser.name}}</h3>
                 <p class="text-secondary">
-                    Manage your construction supply chain in one place.
+                    {{#if isGC}}Monitor procurement for your projects.{{else}}{{#if isSupplier}}Monitor your invitations, quotations and orders.{{else}}Monitor procurement for your assigned projects (read-only).{{/if}}{{/if}}
                 </p>
             </div>
 
@@ -17,7 +17,7 @@
                                     <i class="bi bi-file-earmark-text-fill text-warning me-1"></i>Open RFQs
                                 </div>
                                 <div class="fs-2 fw-bold text-dark">{{stats.open_rfqs}}</div>
-                                <div class="small text-muted">waiting for quotations</div>
+                                <div class="small text-muted">visible in your account</div>
                             </div>
                         </div>
                     </a>
@@ -31,7 +31,7 @@
                                     <i class="bi bi-receipt me-1" style="color:#7c3aed;"></i>Pending Quotations
                                 </div>
                                 <div class="fs-2 fw-bold text-dark">{{stats.pending_quotations}}</div>
-                                <div class="small text-muted">need a decision</div>
+                                <div class="small text-muted">awaiting a decision</div>
                             </div>
                         </div>
                     </a>
@@ -59,7 +59,7 @@
                                     <i class="bi bi-cash-stack text-success me-1"></i>Purchase Order Value
                                 </div>
                                 <div class="fs-2 fw-bold text-dark">{{stats.po_value}}</div>
-                                <div class="small text-muted">all POs except rejected</div>
+                                <div class="small text-muted">visible POs except rejected</div>
                             </div>
                         </div>
                     </a>
@@ -89,7 +89,7 @@
                             was expected on {{estimated_date}} and has not arrived
                             {{/if}}
                         </div>
-                        <a href="/deliveries/edit/{{delivery_id}}" class="btn btn-sm btn-light">Update</a>
+                        <a href="/deliveries/" class="btn btn-sm btn-light">View deliveries</a>
                     </div>
                     {{else}}
                     <p class="text-muted mb-0">
@@ -112,7 +112,7 @@
                             </div>
                             <h5>Suppliers</h5>
                             <p>
-                                Manage construction material suppliers.
+                                {{#if isGC}}Manage construction material suppliers.{{else}}{{#if isSupplier}}View your supplier profile.{{else}}View supplier directory.{{/if}}{{/if}}
                                 {{#if stats}}<span class="d-block small mt-1">{{stats.suppliers}} suppliers</span>{{/if}}
                             </p>
                         </a>
@@ -128,7 +128,7 @@
                             </div>
                             <h5>Materials</h5>
                             <p>
-                                View and manage construction materials.
+                                {{#if isGC}}Manage construction materials.{{else}}View construction materials.{{/if}}
                                 {{#if stats}}<span class="d-block small mt-1">{{stats.materials}} materials</span>{{/if}}
                             </p>
                         </a>
@@ -143,7 +143,7 @@
                                 <i class="bi bi-boxes"></i>
                             </div>
                             <h5>Supplier Materials</h5>
-                            <p>Manage supplier materials, unit prices, and stock availability.</p>
+                            <p>{{#if isSupplier}}Manage your materials, prices and stock.{{else}}View supplier materials, prices and stock.{{/if}} {{#if stats}}<span class="d-block small mt-1">{{stats.supplier_materials}} listings</span>{{/if}}</p>
                         </a>
                     </div>
                 </div>
@@ -156,7 +156,7 @@
                                 <i class="bi bi-file-earmark-text-fill"></i>
                             </div>
                             <h5>RFQs</h5>
-                            <p>Create and manage quotation requests.</p>
+                            <p>{{#if isGC}}Create and manage quotation requests.{{else}}{{#if isSupplier}}View RFQs you are invited to.{{else}}View RFQs for assigned projects.{{/if}}{{/if}}</p>
                         </a>
                     </div>
                 </div>
@@ -169,7 +169,7 @@
                                 <i class="bi bi-receipt"></i>
                             </div>
                             <h5>Quotations</h5>
-                            <p>Review quotations from suppliers.</p>
+                            <p>{{#if isSupplier}}Submit and manage your quotations.{{else}}Review quotations for your projects.{{/if}}</p>
                         </a>
                     </div>
                 </div>

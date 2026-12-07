@@ -1,13 +1,54 @@
 const express = require('express');
+
+const {
+    requireAuth,
+    requireRole
+} = require('../middleware/auth');
+
 const router = express.Router();
 
 router.connection = null;
 
 // ============================================
-// 1. DATABASE ERROR HANDLING
+// 1. AUTHENTICATION AND ROLE PROTECTION
+// ============================================
+
+router.use(requireAuth);
+
+router.use(
+    requireRole('GC', 'Supplier', 'PM')
+);
+
+// Check the linked supplier account
+
+function requireSupplierAccount(req, res, next) {
+
+    const user = req.session.user;
+
+    if (
+        user.role === 'Supplier' &&
+        !user.supplier_id
+    ) {
+        return res.status(403).send(
+            'Your account is not linked to a supplier.'
+        );
+    }
+
+    next();
+}
+
+router.use(requireSupplierAccount);
+
+// Only suppliers can create, update and delete
+
+const requireSupplier = requireRole('Supplier');
+
+// ============================================
+// 2. DATABASE ERROR HANDLING
 // ============================================
 
 function handleDatabaseError(res, err) {
+
     console.error('Supplier Material Error:', err);
 
     if (err.code === 'ER_DUP_ENTRY') {
@@ -16,7 +57,9 @@ function handleDatabaseError(res, err) {
             res.req.get('HX-Request') === 'true' &&
             res.req.method === 'POST'
         ) {
+
             res.set('HX-Retarget', '#smErrorAlert');
+
             res.set('HX-Reswap', 'outerHTML');
 
             return res.status(200).send(`
@@ -38,12 +81,14 @@ function handleDatabaseError(res, err) {
     }
 
     if (err.code === 'ER_NO_REFERENCED_ROW_2') {
+
         return res.status(400).send(
             'Invalid supplier or material.'
         );
     }
 
     if (err.code === 'ER_ROW_IS_REFERENCED_2') {
+
         return res.status(409).send(
             'This record is referenced by other records.'
         );
@@ -53,12 +98,16 @@ function handleDatabaseError(res, err) {
 }
 
 // ============================================
-// 2. INPUT VALIDATION
+// 3. INPUT VALIDATION
 // ============================================
 
-function validateInput(body) {
+function validateInput(body, sessionSupplierId) {
+
+    // Supplier ID must come from the authenticated
+    // session instead of the submitted form.
+
     const supplierId = String(
-        body.supplier_id || ''
+        sessionSupplierId || ''
     ).trim();
 
     const materialId = String(
@@ -74,19 +123,44 @@ function validateInput(body) {
     );
 
     if (!supplierId || supplierId.length > 20) {
-        return { error: 'Invalid supplier.' };
+
+        return {
+            error: 'Invalid supplier.'
+        };
+    }
+
+    // Reject attempts to submit another supplier ID.
+
+    if (
+        body.supplier_id !== undefined &&
+        String(body.supplier_id).trim() !== supplierId
+    ) {
+
+        return {
+            error: 'You cannot manage another supplier.',
+            status: 403
+        };
     }
 
     if (!materialId || materialId.length > 20) {
-        return { error: 'Invalid material.' };
+
+        return {
+            error: 'Invalid material.'
+        };
     }
 
     if (!/^\d{1,14}(\.\d{1,4})?$/.test(unitPrice)) {
-        return { error: 'Invalid unit price.' };
+
+        return {
+            error: 'Invalid unit price.'
+        };
     }
 
     if (!['0', '1'].includes(stockAvailable)) {
-        return { error: 'Invalid stock status.' };
+
+        return {
+            error: 'Invalid stock status.'
+        };
     }
 
     return {
@@ -98,12 +172,40 @@ function validateInput(body) {
 }
 
 // ============================================
-// 3. SUPPLIER MATERIAL LIST AND SEARCH
+// 4. HELPER FUNCTIONS
+// ============================================
+
+function isValidRecordId(id) {
+
+    return /^[1-9]\d*$/.test(id);
+}
+
+function redirectToList(req, res) {
+
+    if (req.get('HX-Request') === 'true') {
+
+        res.set(
+            'HX-Redirect',
+            '/supplier_materials/'
+        );
+
+        return res.sendStatus(200);
+    }
+
+    return res.redirect('/supplier_materials/');
+}
+
+// ============================================
+// 5. SUPPLIER MATERIAL LIST AND SEARCH
 // ============================================
 
 router.get('/', async (req, res) => {
+
     try {
+
         const db = router.connection.promise();
+
+        const user = req.session.user;
 
         const search = String(
             req.query.search || ''
@@ -120,23 +222,45 @@ router.get('/', async (req, res) => {
                 m.unit,
                 sm.unit_price,
                 sm.stock_available
+
             FROM SupplierMaterial sm
+
             INNER JOIN Supplier s
                 ON sm.supplier_id = s.supplier_id
+
             INNER JOIN Material m
                 ON sm.material_id = m.material_id
         `;
 
+        const conditions = [];
+
         const params = [];
 
+        // Suppliers can only see their own records.
+
+        if (user.role === 'Supplier') {
+
+            conditions.push(
+                'sm.supplier_id = ?'
+            );
+
+            params.push(
+                user.supplier_id
+            );
+        }
+
+        // Search functionality
+
         if (search) {
-            sql += `
-                WHERE
+
+            conditions.push(`
+                (
                     sm.supplier_id LIKE ?
                     OR s.company_name LIKE ?
                     OR sm.material_id LIKE ?
                     OR m.name LIKE ?
-            `;
+                )
+            `);
 
             const keyword = '%' + search + '%';
 
@@ -146,6 +270,12 @@ router.get('/', async (req, res) => {
                 keyword,
                 keyword
             );
+        }
+
+        if (conditions.length > 0) {
+
+            sql += ' WHERE ' +
+                conditions.join(' AND ');
         }
 
         sql += `
@@ -160,39 +290,71 @@ router.get('/', async (req, res) => {
         );
 
         records.forEach(record => {
+
             record.inStock =
                 Number(record.stock_available) === 1;
+
+            record.canManage =
+                user.role === 'Supplier' &&
+                record.supplier_id === user.supplier_id;
         });
 
         return res.render(
             'supplier_materials/index',
             {
                 layout: false,
+
                 supplierMaterials: records,
-                search
+
+                search,
+
+                canManage:
+                    user.role === 'Supplier'
             }
         );
 
     } catch (err) {
+
         return handleDatabaseError(res, err);
     }
 });
 
 // ============================================
-// 4. CREATE SUPPLIER MATERIAL FORM
+// 6. CREATE SUPPLIER MATERIAL FORM
 // ============================================
 
-router.get('/add', async (req, res) => {
+router.get('/add', requireSupplier, async (req, res) => {
+
     try {
+
         const db = router.connection.promise();
+
+        const supplierId =
+            req.session.user.supplier_id;
+
+        // Only load the authenticated supplier.
 
         const [suppliers] = await db.query(`
             SELECT
                 supplier_id,
                 company_name
+
             FROM Supplier
-            ORDER BY company_name ASC
-        `);
+
+            WHERE supplier_id = ?
+        `, [supplierId]);
+
+        if (suppliers.length === 0) {
+
+            return res.status(403).send(
+                'Supplier account not found.'
+            );
+        }
+
+        suppliers.forEach(supplier => {
+
+            supplier.selected = true;
+        });
 
         const [materials] = await db.query(`
             SELECT
@@ -200,7 +362,9 @@ router.get('/add', async (req, res) => {
                 name,
                 category,
                 unit
+
             FROM Material
+
             ORDER BY name ASC
         `);
 
@@ -208,26 +372,44 @@ router.get('/add', async (req, res) => {
             'supplier_materials/add',
             {
                 layout: false,
+
                 suppliers,
-                materials
+
+                materials,
+
+                supplier: suppliers[0],
+
+                canManage: true
             }
         );
 
     } catch (err) {
+
         return handleDatabaseError(res, err);
     }
 });
 
 // ============================================
-// 5. CREATE SUPPLIER MATERIAL
+// 7. CREATE SUPPLIER MATERIAL
 // ============================================
 
-router.post('/add', async (req, res) => {
+router.post('/add', requireSupplier, async (req, res) => {
+
     try {
-        const data = validateInput(req.body);
+
+        const supplierId =
+            req.session.user.supplier_id;
+
+        const data = validateInput(
+            req.body,
+            supplierId
+        );
 
         if (data.error) {
-            return res.status(400).send(data.error);
+
+            return res
+                .status(data.status || 400)
+                .send(data.error);
         }
 
         const db = router.connection.promise();
@@ -249,212 +431,271 @@ router.post('/add', async (req, res) => {
             data.stockAvailable
         ]);
 
-        if (req.get('HX-Request') === 'true') {
-            res.set(
-                'HX-Redirect',
-                '/supplier_materials/'
-            );
-
-            return res.sendStatus(200);
-        }
-
-        return res.redirect('/supplier_materials/');
+        return redirectToList(req, res);
 
     } catch (err) {
+
         return handleDatabaseError(res, err);
     }
 });
 
 // ============================================
-// 6. EDIT SUPPLIER MATERIAL FORM
+// 8. EDIT SUPPLIER MATERIAL FORM
 // ============================================
 
-router.get('/edit/:id', async (req, res) => {
-    try {
-        const id = String(req.params.id || '').trim();
+router.get(
+    '/edit/:id',
+    requireSupplier,
+    async (req, res) => {
 
-        if (!/^[1-9]\d*$/.test(id)) {
-            return res.status(400).send(
-                'Invalid record ID.'
-            );
-        }
+        try {
 
-        const db = router.connection.promise();
+            const id = String(
+                req.params.id || ''
+            ).trim();
 
-        const [records] = await db.query(`
-            SELECT
-                supplier_material_id,
-                supplier_id,
-                material_id,
-                unit_price,
-                stock_available
-            FROM SupplierMaterial
-            WHERE supplier_material_id = ?
-        `, [id]);
+            if (!isValidRecordId(id)) {
 
-        if (records.length === 0) {
-            return res.status(404).send(
-                'Supplier material not found.'
-            );
-        }
-
-        const record = records[0];
-
-        record.inStock =
-            Number(record.stock_available) === 1;
-
-        const [suppliers] = await db.query(`
-            SELECT
-                supplier_id,
-                company_name
-            FROM Supplier
-            ORDER BY company_name ASC
-        `);
-
-        const [materials] = await db.query(`
-            SELECT
-                material_id,
-                name,
-                category,
-                unit
-            FROM Material
-            ORDER BY name ASC
-        `);
-
-        suppliers.forEach(supplier => {
-            supplier.selected =
-                supplier.supplier_id ===
-                record.supplier_id;
-        });
-
-        materials.forEach(material => {
-            material.selected =
-                material.material_id ===
-                record.material_id;
-        });
-
-        return res.render(
-            'supplier_materials/edit',
-            {
-                layout: false,
-                record,
-                suppliers,
-                materials
+                return res.status(400).send(
+                    'Invalid record ID.'
+                );
             }
-        );
 
-    } catch (err) {
-        return handleDatabaseError(res, err);
+            const supplierId =
+                req.session.user.supplier_id;
+
+            const db = router.connection.promise();
+
+            // Check record ownership.
+
+            const [records] = await db.query(`
+                SELECT
+                    supplier_material_id,
+                    supplier_id,
+                    material_id,
+                    unit_price,
+                    stock_available
+
+                FROM SupplierMaterial
+
+                WHERE supplier_material_id = ?
+
+                AND supplier_id = ?
+            `, [
+                id,
+                supplierId
+            ]);
+
+            if (records.length === 0) {
+
+                return res.status(404).send(
+                    'Supplier material not found.'
+                );
+            }
+
+            const record = records[0];
+
+            record.inStock =
+                Number(record.stock_available) === 1;
+
+            const [suppliers] = await db.query(`
+                SELECT
+                    supplier_id,
+                    company_name
+
+                FROM Supplier
+
+                WHERE supplier_id = ?
+            `, [supplierId]);
+
+            const [materials] = await db.query(`
+                SELECT
+                    material_id,
+                    name,
+                    category,
+                    unit
+
+                FROM Material
+
+                ORDER BY name ASC
+            `);
+
+            suppliers.forEach(supplier => {
+
+                supplier.selected =
+                    supplier.supplier_id ===
+                    record.supplier_id;
+            });
+
+            materials.forEach(material => {
+
+                material.selected =
+                    material.material_id ===
+                    record.material_id;
+            });
+
+            return res.render(
+                'supplier_materials/edit',
+                {
+                    layout: false,
+
+                    record,
+
+                    suppliers,
+
+                    materials,
+
+                    supplier: suppliers[0],
+
+                    canManage: true
+                }
+            );
+
+        } catch (err) {
+
+            return handleDatabaseError(res, err);
+        }
     }
-});
+);
 
 // ============================================
-// 7. UPDATE SUPPLIER MATERIAL
+// 9. UPDATE SUPPLIER MATERIAL
 // ============================================
 
-router.post('/edit/:id', async (req, res) => {
-    try {
-        const id = String(req.params.id || '').trim();
+router.post(
+    '/edit/:id',
+    requireSupplier,
+    async (req, res) => {
 
-        if (!/^[1-9]\d*$/.test(id)) {
-            return res.status(400).send(
-                'Invalid record ID.'
-            );
-        }
+        try {
 
-        const data = validateInput(req.body);
+            const id = String(
+                req.params.id || ''
+            ).trim();
 
-        if (data.error) {
-            return res.status(400).send(data.error);
-        }
+            if (!isValidRecordId(id)) {
 
-        const db = router.connection.promise();
+                return res.status(400).send(
+                    'Invalid record ID.'
+                );
+            }
 
-        const sql = `
-            UPDATE SupplierMaterial
-            SET
-                supplier_id = ?,
-                material_id = ?,
-                unit_price = ?,
-                stock_available = ?
-            WHERE supplier_material_id = ?
-        `;
+            const supplierId =
+                req.session.user.supplier_id;
 
-        const [result] = await db.query(sql, [
-            data.supplierId,
-            data.materialId,
-            data.unitPrice,
-            data.stockAvailable,
-            id
-        ]);
-
-        if (result.affectedRows === 0) {
-            return res.status(404).send(
-                'Supplier material not found.'
-            );
-        }
-
-        if (req.get('HX-Request') === 'true') {
-            res.set(
-                'HX-Redirect',
-                '/supplier_materials/'
+            const data = validateInput(
+                req.body,
+                supplierId
             );
 
-            return res.sendStatus(200);
+            if (data.error) {
+
+                return res
+                    .status(data.status || 400)
+                    .send(data.error);
+            }
+
+            const db = router.connection.promise();
+
+            // Supplier ownership cannot be changed.
+            // Only update records owned by this supplier.
+
+            const sql = `
+                UPDATE SupplierMaterial
+
+                SET
+                    material_id = ?,
+                    unit_price = ?,
+                    stock_available = ?
+
+                WHERE supplier_material_id = ?
+
+                AND supplier_id = ?
+            `;
+
+            const [result] = await db.query(sql, [
+                data.materialId,
+                data.unitPrice,
+                data.stockAvailable,
+                id,
+                supplierId
+            ]);
+
+            if (result.affectedRows === 0) {
+
+                return res.status(404).send(
+                    'Supplier material not found.'
+                );
+            }
+
+            return redirectToList(req, res);
+
+        } catch (err) {
+
+            return handleDatabaseError(res, err);
         }
-
-        return res.redirect('/supplier_materials/');
-
-    } catch (err) {
-        return handleDatabaseError(res, err);
     }
-});
+);
 
 // ============================================
-// 8. DELETE SUPPLIER MATERIAL
+// 10. DELETE SUPPLIER MATERIAL
 // ============================================
 
-router.delete('/delete/:id', async (req, res) => {
-    try {
-        const id = String(req.params.id || '').trim();
+router.delete(
+    '/delete/:id',
+    requireSupplier,
+    async (req, res) => {
 
-        if (!/^[1-9]\d*$/.test(id)) {
-            return res.status(400).send(
-                'Invalid record ID.'
-            );
+        try {
+
+            const id = String(
+                req.params.id || ''
+            ).trim();
+
+            if (!isValidRecordId(id)) {
+
+                return res.status(400).send(
+                    'Invalid record ID.'
+                );
+            }
+
+            const supplierId =
+                req.session.user.supplier_id;
+
+            const db = router.connection.promise();
+
+            // Delete only records owned by
+            // the authenticated supplier.
+
+            const [result] = await db.query(`
+                DELETE FROM SupplierMaterial
+
+                WHERE supplier_material_id = ?
+
+                AND supplier_id = ?
+            `, [
+                id,
+                supplierId
+            ]);
+
+            if (result.affectedRows === 0) {
+
+                return res.status(404).send(
+                    'Supplier material not found.'
+                );
+            }
+
+            return redirectToList(req, res);
+
+        } catch (err) {
+
+            return handleDatabaseError(res, err);
         }
-
-        const db = router.connection.promise();
-
-        const [result] = await db.query(`
-            DELETE FROM SupplierMaterial
-            WHERE supplier_material_id = ?
-        `, [id]);
-
-        if (result.affectedRows === 0) {
-            return res.status(404).send(
-                'Supplier material not found.'
-            );
-        }
-
-        if (req.get('HX-Request') === 'true') {
-            res.set(
-                'HX-Redirect',
-                '/supplier_materials/'
-            );
-
-            return res.sendStatus(200);
-        }
-
-        return res.redirect('/supplier_materials/');
-
-    } catch (err) {
-        return handleDatabaseError(res, err);
     }
-});
+);
 
 // ============================================
-// 9. EXPORT ROUTER
+// 11. EXPORT ROUTER
 // ============================================
 
 module.exports = router;

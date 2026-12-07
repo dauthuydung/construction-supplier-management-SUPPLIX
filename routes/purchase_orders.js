@@ -7,6 +7,8 @@ const crypto = require('crypto');
 const router = express.Router();
 
 router.connection = null;
+const {scope,guard} = require('../middleware/transactions');
+router.use(guard(router,'purchase_orders'));
 
 function query(connection, sql, params = []) {
     return new Promise((resolve, reject) => {
@@ -154,12 +156,13 @@ router.get('/', async (req, res) => {
         LEFT JOIN Supplier s ON q.supplier_id = s.supplier_id
     `;
 
-    const params = [];
+    const [condition, params] = scope(req.session.user, 'r', 'q');
+    sql += `  JOIN RFQ r ON r.rfq_id=q.rfq_id  WHERE (${condition})`;
     if (search !== '') {
         sql += `
-            WHERE po.po_id LIKE ?
+            AND (po.po_id LIKE ?
                OR po.quotation_id LIKE ?
-               OR s.company_name LIKE ?
+               OR s.company_name LIKE ?)
         `;
         params.push('%' + search + '%', '%' + search + '%', '%' + search + '%');
     }
@@ -170,7 +173,8 @@ router.get('/', async (req, res) => {
         const purchase_orders = await query(router.connection, sql, params);
         purchase_orders.forEach(po => {
             po.total_amount = formatMoney(po.total_amount);
-            po.canDelete = DELETABLE_STATUSES.includes(po.status);
+            po.canEdit = req.session.user.role==='GC' ? po.status==='draft' : req.session.user.role==='Supplier' && po.status==='pending';
+            po.canDelete = req.session.user.role==='GC' && DELETABLE_STATUSES.includes(po.status);
         });
         return res.render('purchase_orders/index', {
             layout: false,
@@ -190,7 +194,7 @@ router.get('/', async (req, res) => {
 router.get('/add', async (req, res) => {
     try {
         // The PO is issued by the GC who owns the RFQ's project
-        const quotations = await query(router.connection, `
+        let quotations = await query(router.connection, `
             SELECT q.quotation_id, q.rfq_id, q.supplier_id, s.company_name,
                    r.project_id, u.user_id AS owner_id, u.name AS owner_name
             FROM Quotation q
@@ -203,6 +207,7 @@ router.get('/add', async (req, res) => {
             ORDER BY q.quotation_id ASC
         `);
 
+        quotations=quotations.filter(q=>q.owner_id===req.session.user.user_id);
         // Coming from "Accept" on the comparison page: preselect that quotation
         const preselected = String(req.query.quotation_id || '').trim();
         quotations.forEach(q => { q.selected = q.quotation_id === preselected; });
@@ -311,7 +316,7 @@ router.get('/edit/:id', async (req, res) => {
         po.isFinal = (NEXT_STATUSES[po.status] || []).length === 0;
         po.isDeliveryDriven = DELIVERY_DRIVEN_STATUSES.includes(po.status);
 
-        const quotations = await query(router.connection, `
+        let quotations = await query(router.connection, `
             SELECT q.quotation_id, q.rfq_id, q.supplier_id, s.company_name
             FROM Quotation q
             JOIN Supplier s ON q.supplier_id = s.supplier_id
@@ -319,10 +324,12 @@ router.get('/edit/:id', async (req, res) => {
             ORDER BY q.quotation_id ASC
         `);
 
-        const users = await query(router.connection,
+        let users = await query(router.connection,
             'SELECT user_id, name FROM `User` WHERE role = \'GC\' ORDER BY name ASC'
         );
 
+        quotations=quotations.filter(q=>q.quotation_id===po.quotation_id);
+        users=users.filter(u=>u.user_id===po.created_by);
         quotations.forEach(q => { q.selected = q.quotation_id === po.quotation_id; });
         users.forEach(u => { u.selected = u.user_id === po.created_by; });
 
@@ -522,7 +529,7 @@ router.get('/view/:id', async (req, res) => {
             items,
             total: formatMoney(total),
             delivery: deliveryRows[0] || null,
-            canCreateDelivery: deliveryRows.length === 0 && po.status === 'accepted'
+            canCreateDelivery: req.session.user.role==='Supplier' && deliveryRows.length === 0 && po.status === 'accepted'
         });
     } catch (err) {
         console.error('Error loading Purchase Order detail:', err);

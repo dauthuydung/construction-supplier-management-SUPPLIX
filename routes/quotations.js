@@ -7,6 +7,8 @@ const crypto = require('crypto');
 const router = express.Router();
 
 router.connection = null;
+const {scope,guard} = require('../middleware/transactions');
+router.use(guard(router,'quotations'));
 
 // =====================================
 // HELPER FUNCTIONS
@@ -139,12 +141,13 @@ router.get('/', async (req, res) => {
         LEFT JOIN Supplier s ON q.supplier_id = s.supplier_id
     `;
 
-    const params = [];
+    const [condition, params] = scope(req.session.user, 'r', 'q');
+    sql += `  JOIN RFQ r ON r.rfq_id=q.rfq_id  WHERE (${condition})`;
     if (search !== '') {
         sql += `
-            WHERE q.quotation_id LIKE ?
+            AND (q.quotation_id LIKE ?
                OR q.rfq_id LIKE ?
-               OR s.company_name LIKE ?
+               OR s.company_name LIKE ?)
         `;
         params.push('%' + search + '%', '%' + search + '%', '%' + search + '%');
     }
@@ -155,8 +158,8 @@ router.get('/', async (req, res) => {
         const quotations = await query(router.connection, sql, params);
         quotations.forEach(q => {
             q.total_amount = formatMoney(q.total_amount);
-            q.canEdit = q.status === 'pending' && !q.po_id;
-            q.canDelete = q.status !== 'accepted' && !q.po_id;
+            q.canEdit = req.session.user.role==='Supplier' && q.status === 'pending' && !q.po_id;
+            q.canDelete = req.session.user.role==='Supplier' && q.status !== 'accepted' && !q.po_id;
         });
         return res.render('quotations/index', {
             layout: false,
@@ -175,7 +178,7 @@ router.get('/', async (req, res) => {
 
 router.get('/add', async (req, res) => {
     try {
-        const rfqSuppliers = await query(router.connection, `
+        let rfqSuppliers = await query(router.connection, `
             SELECT
                 rs.rfq_id,
                 rs.supplier_id,
@@ -194,7 +197,7 @@ router.get('/add', async (req, res) => {
             ORDER BY rs.rfq_id ASC
         `);
 
-        const rfqItems = await query(router.connection, `
+        let rfqItems = await query(router.connection, `
             SELECT
                 ri.rfq_item_id,
                 ri.rfq_id,
@@ -207,6 +210,8 @@ router.get('/add', async (req, res) => {
             ORDER BY ri.rfq_id ASC
         `);
 
+        rfqSuppliers=rfqSuppliers.filter(r=>r.supplier_id===req.session.user.supplier_id);
+        rfqItems=rfqItems.filter(i=>rfqSuppliers.some(r=>r.rfq_id===i.rfq_id));
         // Coming from "Quote" on the invitation page: preselect that RFQ + supplier
         const preRfq = String(req.query.rfq_id || '').trim();
         const preSupplier = String(req.query.supplier_id || '').trim();
@@ -334,7 +339,7 @@ router.get('/edit/:id', async (req, res) => {
         quotation.statusRejected = quotation.status === 'rejected';
         quotation.po_id = await getLinkedPoId(router.connection, quotationId);
         // Only a pending quotation can still be changed
-        quotation.canEdit = quotation.statusPending && !quotation.po_id;
+        quotation.canEdit = req.session.user.role==='Supplier' && quotation.statusPending && !quotation.po_id;
 
         const items = await query(router.connection, `
             SELECT
@@ -352,13 +357,14 @@ router.get('/edit/:id', async (req, res) => {
             ORDER BY qi.quotation_item_id ASC
         `, [quotationId]);
 
-        const rfqSuppliers = await query(router.connection, `
+        let rfqSuppliers = await query(router.connection, `
             SELECT rs.rfq_id, rs.supplier_id, s.company_name
             FROM RFQ_Supplier rs
             JOIN Supplier s ON rs.supplier_id = s.supplier_id
             ORDER BY rs.rfq_id ASC
         `);
 
+        rfqSuppliers=rfqSuppliers.filter(r=>r.rfq_id===quotation.rfq_id&&r.supplier_id===quotation.supplier_id);
         rfqSuppliers.forEach(rs => {
             rs.selected = rs.rfq_id === quotation.rfq_id && rs.supplier_id === quotation.supplier_id;
         });
@@ -545,7 +551,7 @@ router.get('/compare/:rfqId', async (req, res) => {
 
         if (rfqRows.length === 0) return res.status(404).send('RFQ not found.');
 
-        const rfqItems = await query(connection, `
+        let rfqItems = await query(connection, `
             SELECT ri.rfq_item_id, ri.quantity,
                    DATE_FORMAT(ri.required_date, '%Y-%m-%d') AS required_date,
                    m.name AS material_name, m.unit
@@ -645,8 +651,8 @@ router.get('/compare/:rfqId', async (req, res) => {
         // Once any quotation of this RFQ has a PO, the decision is final
         const decisionLocked = quotations.some(q => q.po_id);
         quotations.forEach(q => {
-            q.canAccept = !decisionLocked && q.status !== 'accepted' && q.covered > 0;
-            q.canCreatePo = q.status === 'accepted' && !q.po_id;
+            q.canAccept = req.session.user.role==='GC' && !decisionLocked && q.status !== 'accepted' && q.covered > 0;
+            q.canCreatePo = req.session.user.role==='GC' && q.status === 'accepted' && !q.po_id;
         });
 
         return res.render('quotations/compare', {
@@ -717,8 +723,8 @@ router.get('/view/:id', async (req, res) => {
             item.isLate = item.required_date && item.delivery_date > item.required_date;
         });
 
-        quotation.canEdit = quotation.status === 'pending' && !quotation.po_id;
-        quotation.canCreatePo = quotation.status === 'accepted' && !quotation.po_id;
+        quotation.canEdit = req.session.user.role==='Supplier' && quotation.status === 'pending' && !quotation.po_id;
+        quotation.canCreatePo = req.session.user.role==='GC' && quotation.status === 'accepted' && !quotation.po_id;
 
         return res.render('quotations/view', {
             layout: false,

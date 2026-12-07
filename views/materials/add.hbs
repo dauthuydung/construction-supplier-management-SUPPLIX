@@ -26,6 +26,7 @@
             <form hx-post="/materials/add"
                   hx-target="#main"
                   hx-swap="innerHTML">
+                <input type="hidden" name="_csrf" value="{{@root.csrfToken}}">
 
                 <div class="row g-3">
 
