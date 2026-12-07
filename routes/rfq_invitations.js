@@ -8,6 +8,8 @@ const express = require('express');
 const router = express.Router();
 
 router.connection = null;
+const {scope,guard} = require('../middleware/transactions');
+router.use(guard(router,'rfq_invitations'));
 
 function query(connection, sql, params = []) {
     return new Promise((resolve, reject) => {
@@ -106,6 +108,11 @@ async function loadInvitationPage(connection, rfqId) {
 async function renderInvitationPage(req, res, rfqId, message) {
     const data = await loadInvitationPage(router.connection, rfqId);
     if (!data) return res.status(404).send('RFQ not found.');
+    const u=req.session.user;
+    if(u.role==='Supplier')data.invited=data.invited.filter(r=>r.supplier_id===u.supplier_id);
+    data.canInvite=u.role==='GC'&&data.rfq.status==='draft';
+    if(!data.canInvite)data.recommended=[];
+    data.invited.forEach(r=>{r.canRemove=r.canRemove&&data.canInvite;r.canRespond=r.canRespond&&u.role==='Supplier';});
 
     return res.render('rfq_invitations/index', {
         layout: false,

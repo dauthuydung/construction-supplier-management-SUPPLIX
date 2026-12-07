@@ -17,6 +17,7 @@
         <div class="card-body p-4">
 
             <form hx-post="/deliveries/add"
+                  hx-headers=\'{"X-CSRF-Token": "{{@root.csrfToken}}"}\'
                   hx-target="#main"
                   hx-swap="innerHTML">
 

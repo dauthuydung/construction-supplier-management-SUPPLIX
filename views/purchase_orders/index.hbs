@@ -5,13 +5,13 @@
             <h2 class="fw-bold">Purchase Order Management</h2>
             <p class="text-muted">Manage purchase orders for construction projects.</p>
         </div>
-        <a href="/purchase_orders/add"
+        {{#if @root.isGC}}<a href="/purchase_orders/add"
            hx-get="/purchase_orders/add"
            hx-target="#main"
            class="btn btn-primary">
             <i class="bi bi-plus-circle me-2"></i>
             Create Purchase Order
-        </a>
+        </a>{{/if}}
     </div>
 
     <div class="card border-0 shadow-sm rounded-4">
@@ -74,16 +74,17 @@
                                        class="btn btn-sm btn-outline-secondary">
                                         <i class="bi bi-eye me-1"></i>View
                                     </a>
-                                    <a href="/purchase_orders/edit/{{po_id}}"
+                                    {{#unless @root.isPM}}<a href="/purchase_orders/edit/{{po_id}}"
                                        hx-get="/purchase_orders/edit/{{po_id}}"
                                        hx-target="#main"
                                        class="btn btn-sm btn-outline-primary">
                                         <i class="bi bi-pencil-square me-1"></i>Edit
-                                    </a>
+                                    </a>{{/unless}}
                                     {{#if canDelete}}
                                     <button type="button"
                                             class="btn btn-sm btn-outline-danger"
                                             hx-delete="/purchase_orders/delete/{{po_id}}"
+                  hx-headers=\'{"X-CSRF-Token": "{{@root.csrfToken}}"}\'
                                             hx-target="#main"
                                             hx-swap="innerHTML"
                                             hx-confirm="Are you sure you want to delete PO {{po_id}}?">

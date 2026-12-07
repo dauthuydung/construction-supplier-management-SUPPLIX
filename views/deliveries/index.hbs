@@ -6,13 +6,13 @@
             <p class="text-muted">Track deliveries of accepted purchase orders.</p>
         </div>
 
-        <a href="/deliveries/add"
+        {{#if @root.isSupplier}}<a href="/deliveries/add"
            hx-get="/deliveries/add"
            hx-target="#main"
            class="btn btn-primary">
             <i class="bi bi-truck me-2"></i>
             Create Delivery
-        </a>
+        </a>{{/if}}
     </div>
 
     <div class="card border-0 shadow-sm rounded-4">
@@ -84,24 +84,25 @@
                             <td>
                                 <div class="d-flex gap-2">
                                     {{#if canEdit}}
-                                    <a href="/deliveries/edit/{{delivery_id}}"
+                                    {{#if @root.isSupplier}}<a href="/deliveries/edit/{{delivery_id}}"
                                        hx-get="/deliveries/edit/{{delivery_id}}"
                                        hx-target="#main"
                                        class="btn btn-sm btn-outline-primary">
                                         <i class="bi bi-pencil-square me-1"></i>Update
-                                    </a>
+                                    </a>{{/if}}
                                     {{else}}
-                                    <a href="/deliveries/edit/{{delivery_id}}"
+                                    {{#if @root.isSupplier}}<a href="/deliveries/edit/{{delivery_id}}"
                                        hx-get="/deliveries/edit/{{delivery_id}}"
                                        hx-target="#main"
                                        class="btn btn-sm btn-outline-secondary">
                                         <i class="bi bi-eye me-1"></i>View
-                                    </a>
+                                    </a>{{/if}}
                                     {{/if}}
                                     {{#if canDelete}}
                                     <button type="button"
                                             class="btn btn-sm btn-outline-danger"
                                             hx-delete="/deliveries/delete/{{delivery_id}}"
+                  hx-headers=\'{"X-CSRF-Token": "{{@root.csrfToken}}"}\'
                                             hx-target="#main"
                                             hx-swap="innerHTML"
                                             hx-confirm="Cancel delivery {{delivery_id}}? PO {{po_id}} will go back to accepted.">

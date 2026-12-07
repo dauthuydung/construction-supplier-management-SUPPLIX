@@ -11,12 +11,12 @@
             </p>
         </div>
         <div class="d-flex gap-2">
-            <a href="/quotations/compare/{{rfq.rfq_id}}"
+            {{#unless @root.isSupplier}}<a href="/quotations/compare/{{rfq.rfq_id}}"
                hx-get="/quotations/compare/{{rfq.rfq_id}}"
                hx-target="#main"
                class="btn btn-outline-primary">
                 <i class="bi bi-bar-chart-line me-1"></i>Compare Quotations
-            </a>
+            </a>{{/unless}}
             <a href="/rfqs/"
                hx-get="/rfqs/"
                hx-target="#main"
@@ -97,16 +97,17 @@
                                     <td>{{#if quotation_id}}{{quotation_id}}{{else}}<span class="text-muted">—</span>{{/if}}</td>
                                     <td class="text-end text-nowrap">
                                         {{#if canRespond}}
-                                        <a href="/quotations/add?rfq_id={{../rfq.rfq_id}}&supplier_id={{supplier_id}}"
+                                        {{#if @root.isSupplier}}<a href="/quotations/add?rfq_id={{../rfq.rfq_id}}&supplier_id={{supplier_id}}"
                                            hx-get="/quotations/add?rfq_id={{../rfq.rfq_id}}&supplier_id={{supplier_id}}"
                                            hx-target="#main"
                                            class="btn btn-sm btn-outline-primary"
                                            title="Supplier sends a quotation">
                                             <i class="bi bi-send me-1"></i>Quote
-                                        </a>
+                                        </a>{{/if}}
                                         <button type="button"
                                                 class="btn btn-sm btn-outline-warning"
                                                 hx-post="/rfq_invitations/{{../rfq.rfq_id}}/{{supplier_id}}/decline"
+                  hx-headers=\'{"X-CSRF-Token": "{{@root.csrfToken}}"}\'
                                                 hx-target="#main"
                                                 hx-confirm="{{company_name}} declines this RFQ and will not send a quotation?"
                                                 title="Supplier does not want the business">
@@ -117,6 +118,7 @@
                                         <button type="button"
                                                 class="btn btn-sm btn-outline-danger"
                                                 hx-delete="/rfq_invitations/{{../rfq.rfq_id}}/{{supplier_id}}"
+                  hx-headers=\'{"X-CSRF-Token": "{{@root.csrfToken}}"}\'
                                                 hx-target="#main"
                                                 hx-confirm="Remove the invitation for {{company_name}}?">
                                             <i class="bi bi-x-circle me-1"></i>Remove
@@ -138,7 +140,7 @@
             </div>
         </div>
 
-        {{#unless rfq.isClosed}}
+        {{#if canInvite}}
         <!-- RECOMMENDED SUPPLIERS -->
         <div class="col-lg-6">
             <div class="card border-0 shadow-sm rounded-4 h-100">
@@ -170,6 +172,7 @@
                                         <button type="button"
                                                 class="btn btn-sm btn-primary"
                                                 hx-post="/rfq_invitations/{{../rfq.rfq_id}}/invite"
+                  hx-headers=\'{"X-CSRF-Token": "{{@root.csrfToken}}"}\'
                                                 hx-vals='{"supplier_id": "{{supplier_id}}"}'
                                                 hx-target="#main">
                                             <i class="bi bi-envelope-plus me-1"></i>Invite
@@ -212,7 +215,7 @@
                 </div>
             </div>
         </div>
-        {{/unless}}
+        {{/if}}
 
     </div>
 </div>

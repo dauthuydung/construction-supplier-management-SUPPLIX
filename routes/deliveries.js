@@ -10,6 +10,8 @@ const crypto = require('crypto');
 const router = express.Router();
 
 router.connection = null;
+const {scope,guard} = require('../middleware/transactions');
+router.use(guard(router,'deliveries'));
 
 // =====================================
 // HELPER FUNCTIONS
@@ -151,12 +153,13 @@ router.get('/', async (req, res) => {
         JOIN RFQ r ON q.rfq_id = r.rfq_id
     `;
 
-    const params = [];
+    const [condition, params] = scope(req.session.user, 'r', 'q');
+    sql += `  WHERE (${condition})`;
     if (search !== '') {
         sql += `
-            WHERE d.delivery_id LIKE ?
+            AND (d.delivery_id LIKE ?
                OR d.po_id LIKE ?
-               OR s.company_name LIKE ?
+               OR s.company_name LIKE ?)
         `;
         params.push('%' + search + '%', '%' + search + '%', '%' + search + '%');
     }
@@ -166,9 +169,9 @@ router.get('/', async (req, res) => {
     try {
         const deliveries = await query(router.connection, sql, params);
         deliveries.forEach(d => {
-            d.canEdit = d.status !== 'delivered';
+            d.canEdit = req.session.user.role==='Supplier' && d.status !== 'delivered';
             // Only a delivery that has just been dispatched may be cancelled
-            d.canDelete = d.status === 'dispatched';
+            d.canDelete = req.session.user.role==='Supplier' && d.status === 'dispatched';
         });
         return res.render('deliveries/index', {
             layout: false,
@@ -188,10 +191,10 @@ router.get('/', async (req, res) => {
 router.get('/add', async (req, res) => {
     try {
         // Accepted POs that do not have a delivery yet
-        const purchaseOrders = await query(router.connection, `
+        let purchaseOrders = await query(router.connection, `
             SELECT
                 po.po_id,
-                s.company_name,
+                s.company_name, q.supplier_id,
                 (SELECT DATE_FORMAT(MAX(qi.delivery_date), '%Y-%m-%d')
                  FROM Quotation_Item qi
                  WHERE qi.quotation_id = po.quotation_id) AS promised_date
@@ -203,6 +206,7 @@ router.get('/add', async (req, res) => {
             ORDER BY po.po_id ASC
         `);
 
+        purchaseOrders=purchaseOrders.filter(p=>p.supplier_id===req.session.user.supplier_id);
         // Coming from "Create Delivery" on a PO page: preselect that PO
         const preselected = String(req.query.po_id || '').trim();
         purchaseOrders.forEach(po => { po.selected = po.po_id === preselected; });

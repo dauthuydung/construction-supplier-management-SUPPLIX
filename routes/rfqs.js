@@ -9,6 +9,8 @@ const router = express.Router();
 
 // Database connection assigned from app.js
 router.connection = null;
+const {scope,guard} = require('../middleware/transactions');
+router.use(guard(router,'rfqs'));
 
 
 // =====================================
@@ -507,14 +509,15 @@ router.get('/', async (req, res) => {
             ON r.created_by = u.user_id
     `;
 
-    const params = [];
+    const [condition, params] = scope(req.session.user, 'r', null);
+    sql += `  WHERE (${condition})`;
 
     if (search !== '') {
 
         sql += `
-            WHERE r.rfq_id LIKE ?
+            AND (r.rfq_id LIKE ?
                OR r.project_id LIKE ?
-               OR p.name LIKE ?
+               OR p.name LIKE ?)
         `;
 
         params.push(
@@ -543,6 +546,7 @@ router.get('/', async (req, res) => {
         rfqs.forEach(rfq => {
 
             addStatusFlags(rfq);
+            if(req.session.user.role!=='GC'){rfq.canEdit=false;rfq.canDelete=false;}
         });
 
         return res.render('rfqs/index', {
@@ -652,9 +656,10 @@ router.get('/add', async (req, res) => {
 
     try {
 
-        const options = await loadFormOptions(
-            router.connection
-        );
+        const options = await loadFormOptions(router.connection);
+        const [owned] = await router.connection.promise().execute("SELECT project_id FROM Project WHERE owner_user_id=?",[req.session.user.user_id]);
+        options.projects=options.projects.filter(p=>owned.some(o=>o.project_id===p.project_id));
+        options.users=options.users.filter(u=>u.user_id===req.session.user.user_id);
 
         return res.render('rfqs/add', {
 
@@ -841,6 +846,7 @@ router.get('/edit/:id', async (req, res) => {
         }
 
         addStatusFlags(rfq);
+            if(req.session.user.role!=='GC'){rfq.canEdit=false;rfq.canDelete=false;}
 
         // Load existing RFQ materials
         const sqlItems = `
@@ -1410,6 +1416,7 @@ router.get('/detail/:id', async (req, res) => {
         }
 
         const rfq = addStatusFlags(rows[0]);
+        if(req.session.user.role!=='GC'){rfq.canEdit=false;rfq.canDelete=false;}
 
         // Load RFQ materials
         const sqlItems = `
@@ -1465,12 +1472,13 @@ router.get('/detail/:id', async (req, res) => {
                 rs.supplier_id ASC
         `;
 
-        const suppliers = await query(
+        let suppliers = await query(
             connection,
             sqlSuppliers,
             [rfqId]
         );
 
+        if(req.session.user.role==='Supplier') suppliers=suppliers.filter(s=>s.supplier_id===req.session.user.supplier_id);
         // Add status flags for invited suppliers
         suppliers.forEach(supplier => {
 
@@ -1485,7 +1493,7 @@ router.get('/detail/:id', async (req, res) => {
         });
 
         // Load matching suppliers only for draft RFQs
-        const matchingSuppliers = rfq.isDraft
+        const matchingSuppliers = req.session.user.role==='GC' && rfq.isDraft
 
             ? await loadMatchingSuppliers(
                 connection,
@@ -1521,7 +1529,7 @@ router.get('/detail/:id', async (req, res) => {
 
         // Determine whether RFQ can be sent
         rfq.canSend =
-            rfq.isDraft &&
+            req.session.user.role==='GC' && rfq.isDraft &&
             items.length > 0 &&
             matchingSupplierCount > 0;
 
