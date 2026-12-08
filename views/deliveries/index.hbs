@@ -102,7 +102,7 @@
                                     <button type="button"
                                             class="btn btn-sm btn-outline-danger"
                                             hx-delete="/deliveries/delete/{{delivery_id}}"
-                  hx-headers=\'{"X-CSRF-Token": "{{@root.csrfToken}}"}\'
+                  hx-headers='{"X-CSRF-Token": "{{@root.csrfToken}}"}'
                                             hx-target="#main"
                                             hx-swap="innerHTML"
                                             hx-confirm="Cancel delivery {{delivery_id}}? PO {{po_id}} will go back to accepted.">

@@ -102,7 +102,7 @@
                                     <button type="button"
                                             class="btn btn-sm btn-outline-danger"
                                             hx-delete="/quotations/delete/{{quotation_id}}"
-                  hx-headers=\'{"X-CSRF-Token": "{{@root.csrfToken}}"}\'
+                  hx-headers='{"X-CSRF-Token": "{{@root.csrfToken}}"}'
                                             hx-target="#main"
                                             hx-swap="innerHTML"
                                             hx-confirm="Are you sure you want to delete Quotation {{quotation_id}}?">

@@ -229,7 +229,7 @@
                                     <button type="button"
                                             class="btn btn-sm btn-outline-danger"
                                             hx-delete="/rfqs/delete/{{rfq_id}}"
-                  hx-headers=\'{"X-CSRF-Token": "{{@root.csrfToken}}"}\'
+                  hx-headers='{"X-CSRF-Token": "{{@root.csrfToken}}"}'
                                             hx-target="#main"
                                             hx-swap="innerHTML"
                                             hx-confirm="Are you sure you want to delete RFQ {{rfq_id}}? This action cannot be undone.">

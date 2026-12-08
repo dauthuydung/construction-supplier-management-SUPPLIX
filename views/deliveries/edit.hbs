@@ -26,7 +26,7 @@
             {{/if}}
 
             <form hx-post="/deliveries/edit/{{delivery.delivery_id}}"
-                  hx-headers=\'{"X-CSRF-Token": "{{@root.csrfToken}}"}\'
+                  hx-headers='{"X-CSRF-Token": "{{@root.csrfToken}}"}'
                   hx-target="#main"
                   hx-swap="innerHTML">
 

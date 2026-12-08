@@ -13,7 +13,7 @@
         <button type="button"
                 class="btn btn-sm btn-primary"
                 hx-post="/rfq_invitations/{{../rfqId}}/invite"
-                  hx-headers=\'{"X-CSRF-Token": "{{@root.csrfToken}}"}\'
+                  hx-headers='{"X-CSRF-Token": "{{@root.csrfToken}}"}'
                 hx-vals='{"supplier_id": "{{supplier_id}}"}'
                 hx-target="#main">
             <i class="bi bi-envelope-plus me-1"></i>Invite

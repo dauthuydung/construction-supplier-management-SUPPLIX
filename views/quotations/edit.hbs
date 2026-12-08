@@ -17,7 +17,7 @@
         <div class="card-body p-4">
 
             <form hx-post="/quotations/edit/{{quotation.quotation_id}}"
-                  hx-headers=\'{"X-CSRF-Token": "{{@root.csrfToken}}"}\'
+                  hx-headers='{"X-CSRF-Token": "{{@root.csrfToken}}"}'
                   hx-target="#main"
                   hx-swap="innerHTML">
 

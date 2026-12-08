@@ -577,7 +577,7 @@
                   method="post"
                   action="/rfqs/send/{{rfq.rfq_id}}"
                   hx-post="/rfqs/send/{{rfq.rfq_id}}"
-                  hx-headers=\'{"X-CSRF-Token": "{{@root.csrfToken}}"}\'
+                  hx-headers='{"X-CSRF-Token": "{{@root.csrfToken}}"}'
                   hx-target="#main"
                   hx-disabled-elt="#sendRFQButton"
                   hx-confirm="Are you sure you want to send this RFQ to the selected suppliers? Once sent, this RFQ cannot be edited or deleted.">

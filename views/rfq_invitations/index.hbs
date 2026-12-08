@@ -107,7 +107,7 @@
                                         <button type="button"
                                                 class="btn btn-sm btn-outline-warning"
                                                 hx-post="/rfq_invitations/{{../rfq.rfq_id}}/{{supplier_id}}/decline"
-                  hx-headers=\'{"X-CSRF-Token": "{{@root.csrfToken}}"}\'
+                  hx-headers='{"X-CSRF-Token": "{{@root.csrfToken}}"}'
                                                 hx-target="#main"
                                                 hx-confirm="{{company_name}} declines this RFQ and will not send a quotation?"
                                                 title="Supplier does not want the business">
@@ -118,7 +118,7 @@
                                         <button type="button"
                                                 class="btn btn-sm btn-outline-danger"
                                                 hx-delete="/rfq_invitations/{{../rfq.rfq_id}}/{{supplier_id}}"
-                  hx-headers=\'{"X-CSRF-Token": "{{@root.csrfToken}}"}\'
+                  hx-headers='{"X-CSRF-Token": "{{@root.csrfToken}}"}'
                                                 hx-target="#main"
                                                 hx-confirm="Remove the invitation for {{company_name}}?">
                                             <i class="bi bi-x-circle me-1"></i>Remove
@@ -172,7 +172,7 @@
                                         <button type="button"
                                                 class="btn btn-sm btn-primary"
                                                 hx-post="/rfq_invitations/{{../rfq.rfq_id}}/invite"
-                  hx-headers=\'{"X-CSRF-Token": "{{@root.csrfToken}}"}\'
+                  hx-headers='{"X-CSRF-Token": "{{@root.csrfToken}}"}'
                                                 hx-vals='{"supplier_id": "{{supplier_id}}"}'
                                                 hx-target="#main">
                                             <i class="bi bi-envelope-plus me-1"></i>Invite

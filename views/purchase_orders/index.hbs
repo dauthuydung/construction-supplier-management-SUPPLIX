@@ -84,7 +84,7 @@
                                     <button type="button"
                                             class="btn btn-sm btn-outline-danger"
                                             hx-delete="/purchase_orders/delete/{{po_id}}"
-                  hx-headers=\'{"X-CSRF-Token": "{{@root.csrfToken}}"}\'
+                  hx-headers='{"X-CSRF-Token": "{{@root.csrfToken}}"}'
                                             hx-target="#main"
                                             hx-swap="innerHTML"
                                             hx-confirm="Are you sure you want to delete PO {{po_id}}?">
