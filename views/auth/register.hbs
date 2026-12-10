@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Register - SUPPLIX</title>
+
+    <link rel="stylesheet" href="/bootstrap.min.css">
+
+    <link rel="stylesheet" href="/bootstrap-icons.css">
+
+    <style>
+
+        body {
+            min-height: 100vh;
+            background: #f1f5f9;
+            font-family: system-ui, sans-serif;
+            color: #1e293b;
+        }
+
+        .login-wrapper {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+        }
+
+        .login-container {
+            width: 100%;
+            max-width: 620px;
+        }
+
+        .login-card {
+            background: white;
+            border: none;
+            border-radius: 24px;
+            padding: 40px;
+            box-shadow: 0 10px 40px rgba(15, 23, 42, 0.08);
+        }
+
+        .brand-icon {
+            width: 76px;
+            height: 76px;
+            background: #dbeafe;
+            color: #0d6efd;
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 36px;
+            margin: 0 auto 20px;
+        }
+
+        .brand-title {
+            font-size: 32px;
+            font-weight: 800;
+            letter-spacing: 1px;
+        }
+
+        .brand-description {
+            font-size: 14px;
+            color: #64748b;
+        }
+
+        .form-label {
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .form-control {
+            min-height: 48px;
+            border-radius: 10px;
+        }
+
+        .input-group-text {
+            background: #f8fafc;
+            color: #64748b;
+        }
+
+        .login-button {
+            min-height: 48px;
+            border-radius: 10px;
+            font-weight: 600;
+        }
+
+        .login-footer {
+            color: #64748b;
+            font-size: 13px;
+        }
+
+    </style>
+
+</head>
+
+<body><main class="login-wrapper"><div class="login-container"><div class="login-card">
+<div class="text-center mb-4"><div class="brand-icon"><i class="bi bi-boxes"></i></div><h1 class="brand-title">SUPPLIX</h1><p class="brand-description">Construction Supplier Management System</p></div>
+<h2 class="h4 fw-bold">Create your account</h2>
+{{#if error}}<div class="alert alert-danger" role="alert">{{error}}</div>{{/if}}
+<form action="/register" method="POST">
+<input type="hidden" name="_csrf" value="{{csrfToken}}">
+<div class="mb-3"><label class="form-label" for="name">Full Name</label><input class="form-control" id="name" name="name" type="text" maxlength="100" value="{{name}}" required></div>
+<div class="mb-3"><label class="form-label" for="email">Email Address</label><input class="form-control" id="email" name="email" type="email" maxlength="200" value="{{email}}" required></div>
+<div class="mb-3"><label class="form-label" for="phone">Phone Number (optional)</label><input class="form-control" id="phone" name="phone" type="tel" maxlength="100" value="{{phone}}" ></div>
+<div class="mb-3"><label for="role" class="form-label">Account Type</label><select class="form-select" id="role" name="role" required><option value="GC" {{#if gc}}selected{{/if}}>General Contractor (GC)</option><option value="Supplier" {{#if supplier}}selected{{/if}}>Supplier</option><option value="PM" {{#if pm}}selected{{/if}}>Project Manager (PM)</option></select></div>
+<fieldset id="companyFields" class="border rounded p-3 mb-3"><legend class="h6">Supplier company information (Supplier accounts only)</legend>
+<label for="company" class="form-label">Company Name</label><input class="form-control mb-3" id="company" name="company" maxlength="200" value="{{company}}">
+<label for="location" class="form-label">Company Address</label><input class="form-control mb-3" id="location" name="location" maxlength="500" value="{{location}}">
+<label for="description" class="form-label">Company Description</label><textarea class="form-control" id="description" name="description" maxlength="2000">{{description}}</textarea></fieldset>
+<div class="mb-3"><label for="password" class="form-label">Password</label><input class="form-control" type="password" id="password" name="password" minlength="8" maxlength="72" autocomplete="new-password" required><small class="text-muted">At least 8 characters, maximum 72 bytes.</small></div>
+<div class="mb-4"><label for="confirm_password" class="form-label">Confirm Password</label><input class="form-control" type="password" id="confirm_password" name="confirm_password" autocomplete="new-password" required></div>
+<button class="btn btn-primary w-100 login-button" type="submit">Create Account</button></form><hr><p class="text-center mb-0">Already have an account? <a href="/login">Sign In</a></p></div></div></main>
+<script>const role=document.getElementById('role'), fields=document.getElementById('companyFields'), company=document.getElementById('company');function update(){const supplier=role.value==='Supplier';fields.hidden=!supplier;fields.disabled=!supplier;company.required=supplier;}role.addEventListener('change',update);update();</script></body></html>

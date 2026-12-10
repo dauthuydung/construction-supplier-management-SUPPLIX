@@ -237,4 +237,44 @@ router.post('/logout', (req, res) => {
     });
 });
 
+// Public registration (CSRF is enforced by app.js).
+const crypto = require('node:crypto');
+router.get('/register', (req, res) => {
+    if (req.session?.user) return res.redirect('/');
+    res.render('auth/register', {layout: false});
+});
+router.post('/register', async (req, res) => {
+    if (req.session?.user) return res.redirect('/');
+    const read = key => typeof req.body[key] === 'string' ? req.body[key].trim() : '';
+    const name = read('name'), email = read('email').toLowerCase(), phone = read('phone');
+    const role = read('role'), company = read('company'), location = read('location'), description = read('description');
+    const password = req.body.password, confirm = req.body.confirm_password;
+    const form = {name,email,phone,company,location,description,gc:role==='GC',supplier:role==='Supplier',pm:role==='PM'};
+    const fail = (error,status=400) => res.status(status).render('auth/register',{layout:false,error,...form});
+    if (!name || name.length>100 || email.length>200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || phone.length>100) return fail('Enter valid name, email and phone details.');
+    if (!['GC','Supplier','PM'].includes(role)) return fail('Select a valid account type.');
+    if (typeof password !== 'string' || password.length<8 || Buffer.byteLength(password,'utf8')>72 || password!==confirm) return fail('Passwords must match and contain at least 8 characters and at most 72 bytes.');
+    if (role==='Supplier' && (!company || company.length>200 || location.length>500 || description.length>2000)) return fail('Enter valid company information.');
+    // A dedicated connection isolates this transaction from other requests.
+    let conn;
+    try {
+        const hash = await bcrypt.hash(password,12);
+        conn = await require('mysql2/promise').createConnection(require('../config').db);
+        await conn.beginTransaction();
+        const id = 'U_'+crypto.randomBytes(9).toString('hex');
+        await conn.execute('INSERT INTO User (user_id,name,email,password_hash,role,phone) VALUES (?,?,?,?,?,?)',[id,name,email,hash,role,phone||null]);
+        if (role==='Supplier') {
+            await conn.execute('INSERT INTO Supplier (supplier_id,user_id,company_name,description,location,phone,email,is_verified) VALUES (?,?,?,?,?,?,?,0)',['S_'+crypto.randomBytes(9).toString('hex'),id,company,description||null,location||null,phone||null,email]);
+        }
+        await conn.commit();
+        return res.redirect('/login?registered=1');
+    } catch (err) {
+        if (conn) await conn.rollback().catch(()=>{});
+        if (err.code==='ER_DUP_ENTRY') return fail('Email or account identifier already exists.',409);
+        console.error('Registration error:',err.code || err.name);
+        return fail('Unable to register. Please try again later.',500);
+    } finally {
+        if (conn) await conn.end().catch(()=>{});
+    }
+});
 module.exports = router;
