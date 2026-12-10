@@ -413,6 +413,10 @@ const supplierRatings = require('./routes/supplier_ratings');
 supplierRatings.connection = connection;
 app.use('/supplier_ratings', htmxErrorAlerts, supplierRatings);
 
+const projects = require('./routes/projects');
+projects.connection = connection;
+app.use('/projects', htmxErrorAlerts, projects);
+
 const PORT = 80;
 
 app.listen(PORT, () => {
