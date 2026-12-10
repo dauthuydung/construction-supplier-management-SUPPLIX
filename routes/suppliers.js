@@ -28,12 +28,13 @@ router.get('/', (req, res) => {
     const values = [`%${search}%`];
     if (req.session.user.role === 'Supplier') values.push(req.session.user.supplier_id);
 
-    router.connection.query(SQL, values, (err, data) => {
+    router.connection.query(SQL, values, async (err, data) => {
         if (err) {
             console.error(err);
             return res.status(500).send('Database error');
         }
 
+        try { await require('../middleware/ratings').annotate(router.connection,req.session.user,data); } catch(e) { console.error(e); return res.status(500).send('Unable to load ratings.'); }
         res.render('suppliers/index', {
             suppliers: data,
             search: search

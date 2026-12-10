@@ -1,0 +1,10 @@
+<h3>Rate Supplier</h3><p>{{row.company_name}} · PO {{row.po_id}}</p>
+<form method="post" action="/supplier_ratings/edit/{{row.po_id}}" hx-boost="false" class="card card-body">
+<input type="hidden" name="_csrf" value="{{csrfToken}}">
+<p>Enter 1 (poor) to 5 (excellent) for each criterion.</p>
+<div class="mb-3"><label for="quality_rating" class="form-label">Material Quality</label><input class="form-control" id="quality_rating" name="quality_rating" type="number" min="1" max="5" step="1" required value="{{row.quality_rating}}"></div>
+<div class="mb-3"><label for="price_rating" class="form-label">Price Competitiveness</label><input class="form-control" id="price_rating" name="price_rating" type="number" min="1" max="5" step="1" required value="{{row.price_rating}}"></div>
+<div class="mb-3"><label for="delivery_rating" class="form-label">Delivery Timeliness</label><input class="form-control" id="delivery_rating" name="delivery_rating" type="number" min="1" max="5" step="1" required value="{{row.delivery_rating}}"></div>
+<div class="mb-3"><label for="communication_rating" class="form-label">Communication</label><input class="form-control" id="communication_rating" name="communication_rating" type="number" min="1" max="5" step="1" required value="{{row.communication_rating}}"></div>
+<label for="comments">Comments</label><textarea id="comments" name="comments" maxlength="2000" class="form-control mb-3">{{row.comments}}</textarea>
+<div><button class="btn btn-primary" type="submit">Save rating</button> <a href="/supplier_ratings/" class="btn btn-secondary">Cancel</a></div></form>

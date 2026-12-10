@@ -1503,6 +1503,8 @@ router.get('/detail/:id', async (req, res) => {
 
             : [];
 
+        await require('../middleware/ratings').annotate(connection, req.session.user, matchingSuppliers);
+
         // Calculate supplier matching statistics
         const matchingSupplierCount =
             matchingSuppliers.length;

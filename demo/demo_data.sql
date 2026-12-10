@@ -56,6 +56,12 @@ SET @pm  = (SELECT user_id FROM `User` WHERE email = 'pm.test@example.com');
 -- quotations, POs and deliveries created while rehearsing the demo.
 -- ---------------------------------------------------------------------
 
+DELETE sr FROM SupplierRating sr
+JOIN PurchaseOrder po ON po.po_id=sr.po_id
+JOIN Quotation q ON q.quotation_id=po.quotation_id
+JOIN RFQ r ON r.rfq_id=q.rfq_id
+WHERE r.project_id='P101';
+
 DELETE d FROM Delivery d
 JOIN PurchaseOrder po ON po.po_id = d.po_id
 JOIN Quotation q      ON q.quotation_id = po.quotation_id

@@ -1,0 +1,5 @@
+<h3>Supplier Performance Evaluation</h3>
+<p class="text-muted">Completed purchase orders. Ratings reflect transactions visible to your account.</p>
+<div class="table-responsive"><table class="table table-striped align-middle"><thead><tr><th>PO</th><th>Supplier</th><th>Project</th><th>Order rating</th><th>Supplier average</th><th>Comments</th>{{#if isGC}}<th>Action</th>{{/if}}</tr></thead><tbody>
+{{#each rows}}<tr><td>{{po_id}}</td><td>{{company_name}}</td><td>{{project_id}}</td><td>{{#if rating_id}}{{overall_rating}}/5{{else}}Not Yet Rated{{/if}}</td><td>{{ratingLabel}}</td><td>{{comments}}</td>{{#if @root.isGC}}<td><a class="btn btn-sm btn-primary" href="/supplier_ratings/edit/{{po_id}}" hx-get="/supplier_ratings/edit/{{po_id}}" hx-target="#main">{{#if rating_id}}Edit rating{{else}}Rate supplier{{/if}}</a></td>{{/if}}</tr>{{else}}<tr><td colspan="7">No eligible orders or ratings.</td></tr>{{/each}}
+</tbody></table></div>
