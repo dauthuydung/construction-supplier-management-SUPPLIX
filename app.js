@@ -417,6 +417,10 @@ const projects = require('./routes/projects');
 projects.connection = connection;
 app.use('/projects', htmxErrorAlerts, projects);
 
+const account = require('./routes/account');
+account.connection = connection;
+app.use('/account', htmxErrorAlerts, account);
+
 const PORT = 80;
 
 app.listen(PORT, () => {

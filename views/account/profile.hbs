@@ -1,0 +1,18 @@
+<h3>My Profile</h3>
+{{#if saved}}<div class="alert alert-success">Profile updated successfully.</div>{{/if}}
+<form class="card card-body" method="post" action="/account/profile" hx-post="/account/profile" hx-target="#main">
+<input type="hidden" name="_csrf" value="{{csrfToken}}">
+<label for="uid" class="form-label">User ID</label><input id="uid" class="form-control mb-3" value="{{row.user_id}}" readonly>
+<label for="email" class="form-label">Email Address</label><input id="email" class="form-control mb-3" value="{{row.email}}" readonly>
+<label for="role" class="form-label">Account Type</label><input id="role" class="form-control mb-3" value="{{row.role}}" readonly>
+<label for="name" class="form-label">Full Name</label><input id="name" name="name" class="form-control mb-3" value="{{row.name}}" required maxlength="100">
+<label for="phone" class="form-label">Phone Number</label><input id="phone" name="phone" class="form-control mb-3" value="{{row.phone}}" maxlength="100">
+{{#if isSupplier}}
+<h5>Company Information</h5>
+<label for="company" class="form-label">Company Name</label><input id="company" name="company_name" class="form-control mb-3" value="{{row.company_name}}" required maxlength="200">
+<label for="location" class="form-label">Company Address</label><input id="location" name="location" class="form-control mb-3" value="{{row.location}}" maxlength="500">
+<label for="description" class="form-label">Company Description</label><textarea id="description" name="description" class="form-control mb-3" maxlength="2000">{{row.description}}</textarea>
+<p>Verification: {{#if row.is_verified}}Verified{{else}}Not Verified{{/if}}</p>
+{{/if}}
+<div><button class="btn btn-primary">Save Profile</button> <a href="/account/password" hx-get="/account/password" hx-target="#main" hx-push-url="true" class="btn btn-outline-primary">Change Password</a></div>
+</form>
