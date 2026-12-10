@@ -17,6 +17,9 @@
         Dashboard
     </a>
 
+    {{#unless isSupplier}}
+    <a class="nav-link" href="/projects/"><i class="bi bi-building"></i> Projects</a>
+    {{/unless}}
     <a class="nav-link" href="/suppliers/">
         <i class="bi bi-people-fill"></i>
         Suppliers
