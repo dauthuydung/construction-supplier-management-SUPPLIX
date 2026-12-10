@@ -112,6 +112,7 @@ async function renderInvitationPage(req, res, rfqId, message) {
     if(u.role==='Supplier')data.invited=data.invited.filter(r=>r.supplier_id===u.supplier_id);
     data.canInvite=u.role==='GC'&&data.rfq.status==='draft';
     if(!data.canInvite)data.recommended=[];
+    if(data.canInvite)await require('../middleware/ratings').annotate(router.connection,u,data.recommended);
     data.invited.forEach(r=>{r.canRemove=r.canRemove&&data.canInvite;r.canRespond=r.canRespond&&u.role==='Supplier';});
 
     return res.render('rfq_invitations/index', {
@@ -164,6 +165,7 @@ router.get('/:rfqId/search', async (req, res) => {
             LIMIT 20
         `, ['%' + search + '%', '%' + search + '%', rfqId]);
 
+        await require('../middleware/ratings').annotate(router.connection,req.session.user,suppliers);
         return res.render('rfq_invitations/search_results', {
             layout: false,
             rfqId,

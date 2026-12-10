@@ -409,6 +409,10 @@ app.use(
 // 19. START WEB SERVER
 // =====================================
 
+const supplierRatings = require('./routes/supplier_ratings');
+supplierRatings.connection = connection;
+app.use('/supplier_ratings', htmxErrorAlerts, supplierRatings);
+
 const PORT = 80;
 
 app.listen(PORT, () => {
